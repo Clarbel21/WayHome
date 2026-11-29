@@ -327,5 +327,11 @@ test("every Today state keeps an 8px clear margin above the nav", async ({
       page.getByRole("button", { name: "Acknowledge SOS alert" }),
     ).toBeVisible();
     await expectClearNavMargin(page, `SOS Today at ${label}`);
+
+    const sosMoment = page.getByRole("button", { name: "SOS", exact: true });
+    await sosMoment.click();
+    await sosMoment.click();
+    await expect(phone(page).getByRole("timer")).toBeVisible();
+    await expectClearNavMargin(page, `SOS countdown at ${label}`);
   }
 });
