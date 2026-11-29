@@ -1576,4 +1576,20 @@ void showSettings() {
 
 void showSos() { load_screen(scrSos); }
 
+void startGuideHome() {
+  ble::publishCheckIn(0x06, 0);
+  refresh_landmark_widgets();
+  load_screen(scrRoute);
+}
+
+void showCheckIn() {
+  if (watch.sosActive) return;  // SOS always wins, like a 0x01 request
+  load_screen(scrCheckQ);
+}
+
+bool isGuidingHome() {
+  lv_obj_t *active = lv_screen_active();
+  return active == scrRoute || active == scrMissed;
+}
+
 }  // namespace ui
