@@ -21,6 +21,17 @@ const FACE_MEMORY: Record<string, Parameters<GameTranslator>[0]> = {
   mei: "gameMemoryMei",
 };
 
+export function familyMemoryCard(t: GameTranslator, person: FamilyContact) {
+  return {
+    photo: FACE_ART[person.id],
+    photoId: person.photoId,
+    answer: person.name,
+    memory:
+      person.memoryLine ||
+      (FACE_MEMORY[person.id] ? t(FACE_MEMORY[person.id]) : undefined),
+  };
+}
+
 export function familyQuizDeck(
   t: GameTranslator,
   contacts: readonly FamilyContact[],
@@ -39,13 +50,8 @@ export function familyQuizDeck(
     const other = distractor.name;
     return {
       id: `${person.id}-${i}`,
-      photo: FACE_ART[person.id],
-      photoId: person.photoId,
-      answer,
+      ...familyMemoryCard(t, person),
       choices: i % 2 === 0 ? [answer, other] : [other, answer],
-      memory:
-        person.memoryLine ||
-        (FACE_MEMORY[person.id] ? t(FACE_MEMORY[person.id]) : undefined),
     };
   });
 
