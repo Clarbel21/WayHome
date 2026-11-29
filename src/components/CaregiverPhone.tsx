@@ -9,6 +9,7 @@ import {
 import { Landmarks } from "../care/Landmarks";
 import { FamilyMemories } from "../care/FamilyMemories";
 import { FirstTimeSetup, hasSeenSetup } from "../care/FirstTimeSetup";
+import { DisorientationPanel } from "../disorientation/Panel";
 import {
   CaregiverMemoryLibrary,
   MemoryActivityHistory,
@@ -855,6 +856,8 @@ function PhoneToday() {
   const callee = requestContact(s)?.name ?? s.settings.caregiver;
   return (
     <div className={`cph-today ${alerting ? "cph-today-alert" : ""}`}>
+      {/* Disorientation detection (owner: Ilyas) renders its phone UI here. */}
+      <DisorientationPanel />
       {ringingCall && (
         <section className="cph-incoming" aria-label="Incoming call">
           <strong>

@@ -144,7 +144,9 @@ Free conversation would need Wi-Fi + a cloud service, so it is not planned.
   called from setup()/loop()), `src/disorientation/index.ts` (`handleDisorientation`),
   BLE `0x0D` (byte1: 0 button, 1 shake) forwarded by `src/services/ble.ts` + `device.ts`,
   `ui::startGuideHome()` / `ui::showCheckIn()` / `ui::isGuidingHome()` in `watch_ui.h`,
-  and `notifyCaregiver(title, urgent)` in the store. Reserved: `0x0D`–`0x0F`.
+  `notifyCaregiver(title, urgent)` in the store, and `<DisorientationPanel />`
+  (`src/disorientation/Panel.tsx`) rendered at the top of the phone's Today view.
+  Reserved: `0x0D`–`0x0F`.
 - [ ] **D1 — Detect → decide → hand off.** Simulated trigger on the watch; on the website:
   guiding home → notify only; inside the zone → existing check-in + notify; outside →
   `acceptGuide()` + guide home + notify. Only Ilyas's files change.
