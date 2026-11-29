@@ -44,7 +44,7 @@ voice clips on the SD card).
   `docs/scripts/momo-dialogue.md` (a short back-and-forth: Momo line → expected wearer reply
   → Momo answer): web Talk follows it in "chat"; the ESP32 plays the Momo lines as clips and
   moves on with one big tap (no speech recognition on the chip yet).
-- [ ] **S3 — SOS safety rule (accidental presses).** People with dementia can press SOS by
+- [x] **S3 — SOS safety rule (accidental presses).** *(Codex #72)* People with dementia can press SOS by
   accident, so **one SOS only alerts the caregiver** — the police are called (demo) only when:
   - the caregiver taps **Call police**, or
   - **nobody on the caregiver side responds for 5 min** after the first SOS **and** the wearer
@@ -53,9 +53,9 @@ voice clips on the SD card).
   ("Police in 3:12 unless you respond · Demo"); the watch keeps "Help is coming." until the
   police step. Both numbers live in one place in the store so they're easy to change, and the
   "+8 min" demo button jumps the clock. Web first, then the ESP32 (already shows code 20).
-- [ ] **ESP32 — caregiver message.** "Jamie: I'm on my way." on the watch + Momo reads it + OK (web has it, T4).
-- [ ] **ESP32 — Welcome home.** Show it when a walk ends (move "arrived" into the store so Bluetooth sees it).
-- [ ] **Core principle check.** Every watch action (each button, answer, game round, Talk line,
+- [x] **ESP32 — caregiver message.** "Jamie: I'm on my way." on the watch + Momo reads it + OK (web has it, T4).
+- [x] **ESP32 — Welcome home.** Show it when a walk ends (move "arrived" into the store so Bluetooth sees it).
+- [x] **Core principle check.** *(WorkBuddy #74, docs/caregiver-updates-audit.md)* Every watch action (each button, answer, game round, Talk line,
   SOS) adds a line to the phone's Updates. List the gaps, then fix them.
 - [ ] **Demo sections all work** on the web and the physical watch (run "Play the story" on both).
 - [ ] **Support Ilyas:** test his ESP32 trigger on the board, fix ESP-specific issues (memory,
@@ -175,7 +175,7 @@ Put them in `docs/scripts/` as plain text, short lines (≤ 12 words each), Engl
 
 - **Bluetooth:** watch → web commands `0x02`–`0x0C` (Clarine), `0x0D`–`0x0F` (Ilyas).
   Web → watch screen codes: 0 home, 1 check-in, 2 help, 3 route, 4 SOS, 5 thanks, 6 other,
-  7 Not yet, 8 taken off, 9–12 safe-zone step 1–4, 13 calm, 17–19 call ringing / answered /
+  7 Not yet, 8 taken off, 9–12 safe-zone step 1–4, 13 calm, 14 Welcome home, 17–19 call ringing / answered /
   no answer, 20 police coming, 21 no signal. Full table: `firmware/wayhome-watch/README.md`.
 - **Voice:** clips on the SD card in `wayhome/voice/` and `wayhome/calls/` — see `firmware/voice/README.md`.
 - **Flash 86 %.** New pictures or sounds go on the SD card, not into the firmware.

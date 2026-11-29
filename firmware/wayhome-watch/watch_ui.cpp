@@ -52,6 +52,11 @@ lv_obj_t *btnZoneCall = nullptr;
 lv_obj_t *btnZoneHome = nullptr;
 lv_obj_t *scrCalm = nullptr;
 lv_obj_t *scrOffline = nullptr;
+// Caregiver message (T4) and Welcome home (code 14).
+lv_obj_t *scrMessage = nullptr;
+lv_obj_t *lblMessageFace = nullptr;
+lv_obj_t *lblMessageLine = nullptr;
+lv_obj_t *scrWelcome = nullptr;
 lv_obj_t *scrRoute = nullptr;
 lv_obj_t *scrCall = nullptr;
 lv_obj_t *lblSosLine = nullptr;  // "Help is coming." / "Police are coming." (S2)
@@ -959,6 +964,81 @@ void show_zone_step(uint8_t step) {
   if (lv_screen_active() != scrZone) load_screen(scrZone);
 }
 
+// OK on the message / Welcome home screen: close it on the web too (0x10).
+void message_ok_cb(lv_event_t *e) {
+  LV_UNUSED(e);
+  ble::publishCheckIn(0x10, 0);
+  load_screen(scrHome);
+}
+void welcome_ok_cb(lv_event_t *e) {
+  LV_UNUSED(e);
+  ble::publishCheckIn(0x10, 1);
+  load_screen(scrHome);
+}
+
+// "Jamie: I'm on my way." — one big line with the sender's initial.
+void show_message(const char *raw) {
+  static char sender[20];
+  static char text[48];
+  static char line[72];
+  const char *bar = strchr(raw, '|');
+  if (bar == nullptr) {
+    sender[0] = '\0';
+    strncpy(text, raw, sizeof(text) - 1);
+  } else {
+    size_t n = (size_t)(bar - raw) < sizeof(sender) - 1 ? (size_t)(bar - raw) : sizeof(sender) - 1;
+    memcpy(sender, raw, n);
+    sender[n] = '\0';
+    strncpy(text, bar + 1, sizeof(text) - 1);
+  }
+  text[sizeof(text) - 1] = '\0';
+  if (sender[0]) snprintf(line, sizeof(line), "%s: %s", sender, text);
+  else snprintf(line, sizeof(line), "%s", text);
+  static char initial[2];
+  initial[0] = sender[0] ? sender[0] : 'M';
+  initial[1] = '\0';
+  if (lblMessageFace != nullptr) lv_label_set_text(lblMessageFace, initial);
+  if (lblMessageLine != nullptr) lv_label_set_text(lblMessageLine, line);
+  // Momo reads the four quick messages (voice clips); others get a short cue.
+  const char *clip = strstr(text, "on my way") ? "msg-on-my-way"
+                     : strstr(text, "Stay here") ? "msg-stay-here"
+                     : strstr(text, "love you") ? "msg-love-you"
+                     : strstr(text, "See you soon") ? "msg-see-you-soon"
+                                                    : "msg-new";
+  audio::say(clip);
+  load_screen(scrMessage);
+}
+
+void build_message_screens() {
+  scrMessage = new_screen(CREAM);
+  lv_obj_clear_flag(scrMessage, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t *face = lv_obj_create(scrMessage);
+  lv_obj_set_size(face, 96, 96);
+  lv_obj_align(face, LV_ALIGN_TOP_MID, 0, 40);
+  lv_obj_set_style_radius(face, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(face, lv_color_hex(PEACH), 0);
+  lv_obj_set_style_border_width(face, 0, 0);
+  lv_obj_clear_flag(face, LV_OBJ_FLAG_SCROLLABLE);
+  lblMessageFace = add_label(face, "J", &lv_font_montserrat_42, INK);
+  lv_obj_center(lblMessageFace);
+  lblMessageLine = add_wrapped(scrMessage, "", &lv_font_montserrat_30, INK, 160);
+  lv_obj_t *ok = add_button(scrMessage, 35, 300, 340, 76, FOREST, 18);
+  lv_obj_t *okText = add_label(ok, "OK", &lv_font_montserrat_30, SURFACE);
+  lv_obj_center(okText);
+  lv_obj_add_event_cb(ok, message_ok_cb, LV_EVENT_CLICKED, nullptr);
+
+  scrWelcome = new_screen(CREAM);
+  lv_obj_clear_flag(scrWelcome, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t *house = lv_image_create(scrWelcome);
+  lv_image_set_src(house, &wh_emoji_home_img);
+  lv_obj_align(house, LV_ALIGN_TOP_MID, 0, 60);
+  add_wrapped(scrWelcome, "Welcome home!", &lv_font_montserrat_34, FOREST, 160);
+  lv_obj_t *wok = add_button(scrWelcome, 35, 300, 340, 76, FOREST, 18);
+  lv_obj_t *wokText = add_label(wok, "OK", &lv_font_montserrat_30, SURFACE);
+  lv_obj_center(wokText);
+  lv_obj_add_event_cb(wok, welcome_ok_cb, LV_EVENT_CLICKED, nullptr);
+}
+
 void build_zone_screens() {
   // Safe zone (codes 9–12).
   scrZone = new_screen(CREAM);
@@ -1396,6 +1476,7 @@ bool init() {
   build_mirror_screens();
   build_missed_screen();
   build_zone_screens();
+  build_message_screens();
   build_home_screen();
 
   // SOS is always one hold away: every screen gets the SOS bar at the
@@ -1404,7 +1485,8 @@ bool init() {
   lv_obj_t *withSos[] = {scrGamePick, scrCallPick, scrCall,     scrCallMissed, scrTalk,
                          scrMemories, scrSettings, scrCheckQ,     scrCheckH,
                          scrMissed,   scrTakenOff, scrThanks,     scrMirror,
-                         scrZone,     scrCalm,     scrOffline};
+                         scrZone,     scrCalm,     scrOffline,    scrMessage,
+                         scrWelcome};
   uint8_t n = 0;
   for (lv_obj_t *scr : withSos)
     if (scr != nullptr && n < 20) make_sos(scr, 42, 446, 326, 46, &sosBars[n++], true);
@@ -1486,6 +1568,7 @@ void sync() {
         snprintf(z, sizeof(z), "zone-%u", (unsigned)(code - 8));
         audio::say(z);
       } else if (code == 13) audio::say("calm");
+      else if (code == 14) audio::say("welcome-home");
       else if (code == 21) audio::say("offline");
     }
     switch (code) {
@@ -1510,6 +1593,7 @@ void sync() {
         show_zone_step(code - 8);
         break;
       case 13: load_screen(scrCalm); break;
+      case 14: load_screen(scrWelcome); break;
       case 21: load_screen(scrOffline); break;
       case 6: {
         // Family handover (and other web-only screens) arrive as code 6:
@@ -1542,6 +1626,16 @@ void sync() {
     else
       snprintf(hello, sizeof(hello), "I'm %s.", companion);
     if (lblName != nullptr) lv_label_set_text(lblName, hello);
+  }
+
+  // Caregiver message (T4): show it, or close it when the web clears it.
+  if (watch.messagePending) {
+    watch.messagePending = false;
+    if (watch.messageText[0] == '\0') {
+      if (lv_screen_active() == scrMessage) load_screen(scrHome);
+    } else if (!watch.sosActive) {
+      show_message(watch.messageText);
+    }
   }
 
   // A check-in request (BLE 0x01) takes over the screen, like CHECK_IN mode

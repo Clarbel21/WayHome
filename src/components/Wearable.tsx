@@ -27,6 +27,7 @@ import { logWatchButton } from "../activity";
 import { useWatchUi } from "./watchUi";
 import { useTalkLog } from "./talkLog";
 import { useMomoMessage } from "./momoMessage";
+import { useArrival } from "./arrival";
 import { usePresenterSession } from "./presenterSession";
 import { MemoryGardenExperience } from "../memory/MemoryPlayer";
 import {
@@ -106,7 +107,11 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   // Call → "Who to call?" faces (lane C1). Closes when the mode changes.
   const [pickCall, setPickCall] = useState(false);
   const [showModePicker, setShowModePicker] = useState(false);
-  const [arrived, setArrived] = useState(false);
+  // "Welcome home" is shared with Bluetooth (arrival.ts) so the ESP32 shows it too.
+  const arrived = useArrival((a) => a.arrived);
+  const setArrived = useArrival((a) => a.setArrived);
+  // Like the old per-screen state: leaving the watch view ends "Welcome home".
+  useEffect(() => () => useArrival.getState().setArrived(false), []);
   // T1 Talk lane: Momo's chat. One exchange on screen (what the wearer said,
   // what Momo answered), voice in via SpeechRecognition, voice out via
   // speechSynthesis (the Care tools voice toggle

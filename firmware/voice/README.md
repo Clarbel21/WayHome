@@ -41,3 +41,5 @@ Copy `out/wayhome` to the root of the SD card. To change a line, edit `lines.tsv
 | Safe zone step 1–4 | zone-1 … zone-4 |
 | Lost / off route | calm |
 | No signal | offline |
+| Welcome home | welcome-home |
+| Caregiver message | msg-on-my-way, msg-stay-here, msg-love-you, msg-see-you-soon, msg-new |

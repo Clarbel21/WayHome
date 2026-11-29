@@ -33,3 +33,9 @@ voice/zone-3	Shall we call your family?
 voice/zone-4	I told your family. Help is on the way.
 voice/calm	I'm here with you. Breathe slowly.
 voice/offline	No signal right now. I'm still here.
+voice/welcome-home	Welcome home! You did it.
+voice/msg-on-my-way	Jamie says: I'm on my way.
+voice/msg-stay-here	Jamie says: Stay here.
+voice/msg-love-you	Jamie says: I love you.
+voice/msg-see-you-soon	Jamie says: See you soon.
+voice/msg-new	You have a new message.

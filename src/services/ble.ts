@@ -7,6 +7,8 @@ import { type Attachment, type Observation, type WearInputs } from "./safety";
 import { useStore, navigable } from "../store";
 import { planRoute } from "../zone/route";
 import { useZone, activeLadderStep } from "../zone/store";
+import { useArrival } from "../components/arrival";
+import { useMomoMessage } from "../components/momoMessage";
 
 /**
  * ESP32-S3 BLE adapter for the WayHome "Sprout" watch
@@ -28,6 +30,9 @@ const WEAR_MOTION_UUID = "5a9c1f2e-4a05-4c31-9a48-d1b7f30e6c21";
 const ATTACHMENT_UUID = "5a9c1f2e-4a06-4c31-9a48-d1b7f30e6c21";
 const COMPANION_UUID = "5a9c1f2e-4a07-4c31-9a48-d1b7f30e6c21";
 const WATCH_STATE_UUID = "5a9c1f2e-4a08-4c31-9a48-d1b7f30e6c21";
+// Caregiver message for the watch: "Sender|text" (UTF-8), empty = none.
+// Optional: older firmware doesn't have it.
+const MESSAGE_UUID = "5a9c1f2e-4a09-4c31-9a48-d1b7f30e6c21";
 
 const ATTACHMENTS: readonly Attachment[] = ["wristwatch", "pendant", "clip"];
 
@@ -46,6 +51,7 @@ const CMD_CALL_CONTACT = 0x0b; // watch → web, byte1: family contact index
 const CMD_ZONE_DECLINE = 0x0c; // watch → web: "I'm okay here" on the safe-zone screen
 // 0x0d–0x0f reserved for disorientation detection (src/disorientation/).
 const CMD_DISORIENTED = 0x0d; // watch → web, byte1: 0 button, 1 shake
+const CMD_WATCH_OK = 0x10; // watch → web: OK on a screen, byte1: 0 caregiver message, 1 Welcome home
 const ASSISTANCE_CHOICES = ["home", "family", "confused"] as const;
 
 // Built-in landmark photos compiled into the ESP32, in initialLandmarks order.
@@ -59,7 +65,8 @@ export const WATCH_LANDMARK_COUNT = 4;
  * 5 acknowledged, 6 anything else (generic "check the app" screen),
  * 7 "Not yet" during guidance, 8 watch taken off,
  * 9–12 safe-zone ladder step 1–4, 13 calm "I'm here with you" (lost / off
- * route, no missed landmark), 20 emergency after the caregiver's demo
+ * route, no missed landmark), 14 "Welcome home" after a walk, 20 emergency
+ * after the caregiver's demo
  * police call, 21 no signal (the demo's "Loses signal").
  */
 export function watchScreenCode(s: {
@@ -70,7 +77,7 @@ export function watchScreenCode(s: {
   connected?: boolean;
   wearStatus?: string;
   familyRequest?: { status: string; missedAt?: number } | null;
-}, zoneStep = 0): number {
+}, zoneStep = 0, arrived = false): number {
   if (
     s.mode === "EMERGENCY_SIMULATED" ||
     (s.incident && s.incident.stage !== "resolved")
@@ -99,7 +106,7 @@ export function watchScreenCode(s: {
     if (s.familyRequest.missedAt) return 19;
     return 17;
   }
-  if (s.mode === "NORMAL") return 0;
+  if (s.mode === "NORMAL") return arrived ? 14 : 0;
   return 6;
 }
 
@@ -206,6 +213,11 @@ export function companionEvent(value: DataView): DeviceEvent | null {
       return { type: "know_my_way" };
     case CMD_ZONE_DECLINE:
       return { type: "zone_decline" };
+    case CMD_WATCH_OK:
+      return {
+        type: "watch_ok",
+        screen: value.byteLength >= 2 && value.getUint8(1) === 1 ? "arrived" : "message",
+      };
     case CMD_DISORIENTED:
       return {
         type: "disoriented",
@@ -294,6 +306,11 @@ export class BleDevice implements DeviceService {
       WATCH_STATE_UUID,
     ])
       this.chars.set(uuid, await service.getCharacteristic(uuid));
+    try {
+      this.chars.set(MESSAGE_UUID, await service.getCharacteristic(MESSAGE_UUID));
+    } catch {
+      // Older firmware: no message screen on the physical watch.
+    }
     const c = (uuid: string) => this.chars.get(uuid)!;
 
     // The watch pushes a snapshot right after connect, so subscribing must
@@ -323,11 +340,19 @@ export class BleDevice implements DeviceService {
     this.lastSentNames = "";
     const unsubMain = useStore.subscribe(() => this.queueWatchState());
     const unsubZone = useZone.subscribe(() => this.queueWatchState());
+    const unsubArrival = useArrival.subscribe(() => this.queueWatchState());
+    // Caregiver message (T4) → the watch's message characteristic.
+    const unsubMessage = useMomoMessage.subscribe((m) => {
+      void this.sendMessage(m.msg?.text ?? "");
+    });
     this.unsubscribeStore = () => {
       unsubMain();
       unsubZone();
+      unsubArrival();
+      unsubMessage();
     };
     await this.sendWatchState().catch(() => {});
+    await this.sendMessage(useMomoMessage.getState().msg?.text ?? "");
 
     this.emit({ type: "connection", connected: true });
   }
@@ -382,6 +407,16 @@ export class BleDevice implements DeviceService {
     });
   }
 
+  /** T4 on the ESP32: write "Sender|text" (≤ 60 bytes), or "" to clear. */
+  private async sendMessage(text: string) {
+    const chr = this.chars.get(MESSAGE_UUID);
+    if (!this.server || !chr) return;
+    const sender = useStore.getState().settings.caregiver.split(" ")[0] ?? "";
+    const value = text ? `${sender}|${text}` : "";
+    const bytes = new TextEncoder().encode(value).slice(0, 60);
+    await this.gatt(() => chr.writeValue(bytes)).catch(() => undefined);
+  }
+
   private async sendWatchState() {
     // Let the current burst of store updates finish before reading state.
     await Promise.resolve();
@@ -392,7 +427,7 @@ export class BleDevice implements DeviceService {
     const z = useZone.getState();
     const zoneStep =
       s.mode === "NORMAL" && z.guideStartM === null ? activeLadderStep(z) : 0;
-    const code = watchScreenCode(s, zoneStep);
+    const code = watchScreenCode(s, zoneStep, useArrival.getState().arrived);
     const position = Math.max(0, Math.min(6, Math.round(s.position)));
     // The web watch's photo is approved[guideIndex]; the physical watch only
     // carries the four built-in photos, so clamp custom-landmark indices.
