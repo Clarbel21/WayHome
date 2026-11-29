@@ -48,6 +48,7 @@
 #include "ble_service.h"
 #include "watch_ui.h"
 #include "watch_audio.h"
+#include "disorientation.h"
 
 WatchState watch;
 
@@ -319,6 +320,8 @@ void setup() {
     USBSerial.println("QMI8658 init failed - wear motion stays unknown");
   }
 
+  disorient::begin();  // disorientation detection (Ilyas)
+
   // Speaker (ES8311): set up now, while nothing else uses the I2C bus.
   audio::begin();
 
@@ -373,6 +376,7 @@ void setup() {
 
 void loop() {
   lv_task_handler();
+  disorient::tick();  // same thread as LVGL, so it may call ui::
 
 #ifdef DIRECT_RENDER_MODE
   // Send only the rows that changed, and only when something changed.

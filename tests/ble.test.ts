@@ -461,3 +461,18 @@ test("off route without a missed landmark mirrors the calm screen (13)", () => {
 test("0x0c from the ESP32 declines the safe-zone prompt", () => {
   expect(companionEvent(view([0x0c]))).toEqual({ type: "zone_decline" });
 });
+
+test("0x0d (disorientation reported by the watch) reaches src/disorientation", () => {
+  expect(companionEvent(view([0x0d, 1]))).toEqual({ type: "disoriented", source: 1 });
+  expect(companionEvent(view([0x0d]))).toEqual({ type: "disoriented", source: 0 });
+});
+
+test("notifyCaregiver adds one Updates line for add-on modules", () => {
+  useStore.setState({ ...useStore.getInitialState() });
+  state().notifyCaregiver("Possible disorientation · Demo", true);
+  expect(state().alerts[0]).toMatchObject({
+    title: "Possible disorientation · Demo",
+    urgent: true,
+    read: false,
+  });
+});

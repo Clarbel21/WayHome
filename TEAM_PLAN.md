@@ -139,6 +139,16 @@ Free conversation would need Wi-Fi + a cloud service, so it is not planned.
       call Jamie / Sam / Mei, I see it, not yet. Needs the ESP-SR partition layout, so pictures
       may move to the SD card first (see the flash note).
 
+**Disorientation detection (owner: Ilyas)** — the watch only reports, the website decides.
+- Hooks are ready: `firmware/wayhome-watch/disorientation.h/.cpp` (begin/tick/trigger,
+  called from setup()/loop()), `src/disorientation/index.ts` (`handleDisorientation`),
+  BLE `0x0D` (byte1: 0 button, 1 shake) forwarded by `src/services/ble.ts` + `device.ts`,
+  `ui::startGuideHome()` / `ui::showCheckIn()` / `ui::isGuidingHome()` in `watch_ui.h`,
+  and `notifyCaregiver(title, urgent)` in the store. Reserved: `0x0D`–`0x0F`.
+- [ ] **D1 — Detect → decide → hand off.** Simulated trigger on the watch; on the website:
+  guiding home → notify only; inside the zone → existing check-in + notify; outside →
+  `acceptGuide()` + guide home + notify. Only Ilyas's files change.
+
 **ESP32 parity (firmware lane)** — after each web step merges, copy it to the physical
 watch and add its Bluetooth command/screen code to `src/services/ble.ts` and
 `firmware/wayhome-watch/README.md`.
