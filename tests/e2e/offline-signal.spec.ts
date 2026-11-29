@@ -86,8 +86,11 @@ test("the phone says the watch is offline and a check-in will wait", async ({
   await openFresh(page);
   await losesSignal(page);
 
+  await expect(
+    phone(page).getByRole("heading", { name: "Watch offline", exact: true }),
+  ).toBeVisible();
   await expect(phone(page).locator(".cph-hero-sub")).toHaveText(
-    "Watch offline · last seen near home",
+    "Next: send a check-in",
   );
   const send = page.getByRole("button", {
     name: "Send a check-in",
@@ -125,7 +128,7 @@ test("Reset demo delivers the waiting check-in when the watch returns", async ({
     w.getByRole("button", { name: "I'm okay", exact: true }),
   ).toBeVisible();
   await expect(phone(page).locator(".cph-hero-sub")).toHaveText(
-    "Waiting for Alex to answer…",
+    "Next: wait for Alex to answer",
   );
 });
 
