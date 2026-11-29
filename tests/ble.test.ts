@@ -197,7 +197,10 @@ test("a walked step outside guidance just moves the route marker", () => {
 
 test("watchScreenCode maps every mirrored watch state", () => {
   const code = () => watchScreenCode(state());
+  expect(code()).toBe(21); // "Loses signal": no signal screen
+  useStore.setState({ connected: true });
   expect(code()).toBe(0); // NORMAL → home
+  expect(watchScreenCode(state(), 2)).toBe(10); // safe-zone ladder step 2
 
   // An offline watch cannot receive a check-in (the request waits instead),
   // so the watch is connected here to mirror the question/answer screens.
@@ -226,9 +229,11 @@ test("watchScreenCode maps every mirrored watch state", () => {
   applyDeviceEvent({ type: "sos" });
   expect(code()).toBe(4); // emergency
 
-  useStore.setState(useStore.getInitialState());
+  useStore.setState({ ...useStore.getInitialState(), connected: true });
   state().event("LOST");
-  expect(code()).toBe(6); // screens the watch has no buttons for
+  expect(code()).toBe(13); // calm "I'm here with you"
+  state().event("HELP");
+  expect(code()).toBe(17); // asking family = the call lane (ringing)
 });
 
 test("the paired watch receives mirror broadcasts on state changes", async () => {
@@ -443,4 +448,16 @@ test("calling a family member mirrors ringing → no answer → answered", () =>
   expect(code()).toBe(18); // answered
   // Contact rides in byte2 bits 6–7 (Mei = 3).
   expect(watchStatePayload(18, 0, 0, "A", 0, 3)[2] >> 6).toBe(3);
+});
+
+test("off route without a missed landmark mirrors the calm screen (13)", () => {
+  useStore.setState({ ...useStore.getInitialState(), connected: true });
+  state().chooseAssistance("home");
+  state().simulateScenario("deviation");
+  expect(state().mode).toBe("REORIENTATION");
+  expect(watchScreenCode(state())).toBe(13);
+});
+
+test("0x0c from the ESP32 declines the safe-zone prompt", () => {
+  expect(companionEvent(view([0x0c]))).toEqual({ type: "zone_decline" });
 });

@@ -1,3 +1,4 @@
+import { useZone } from "../zone/store";
 import { type WearInputs, type Attachment } from "./safety";
 import { useStore } from "../store";
 export type DeviceEvent =
@@ -10,6 +11,7 @@ export type DeviceEvent =
   | { type: "assistance"; choice: "home" | "family" | "confused" }
   | { type: "checkin_back" }
   | { type: "go_home" }
+  | { type: "zone_decline" }
   | { type: "landmark_step"; step: number }
   | { type: "landmark_missed" }
   | { type: "landmark_seen_now" }
@@ -44,7 +46,13 @@ export function applyDeviceEvent(e: DeviceEvent) {
   if (e.type === "checkin_back") s.returnToCheckIn();
   // "Help me home" on the watch starts guided return through the same
   // path as the web wearer's "Please guide me home" answer.
-  if (e.type === "go_home") s.chooseAssistance("home");
+  if (e.type === "go_home") {
+    // From the ESP32 safe-zone screen too: "Yes, go home" accepts the walk.
+    if (useZone.getState().active) useZone.getState().acceptGuide();
+    s.chooseAssistance("home");
+  }
+  // ESP32 safe-zone screen: "I'm okay here".
+  if (e.type === "zone_decline") useZone.getState().decline();
   // A walked step advances recognition during guided return (respecting
   // the safety gates); outside guidance it just moves the route marker.
   if (e.type === "landmark_step") {
