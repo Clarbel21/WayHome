@@ -48,14 +48,13 @@ import {
   Phone,
 } from "lucide-react";
 import {
-  status,
   useStore,
   simulatedLocation,
   navigable,
   requestContact,
 } from "../store";
 import { useLang, useT, timeAgo } from "../i18n";
-import { RADIUS_MAX, RADIUS_MIN, useZone } from "../zone/store";
+import { RADIUS_MAX, RADIUS_MIN, activeLadderStep, useZone } from "../zone/store";
 import { RouteHomeMap, ZoneLadder, ZoneMap } from "../zone/ZoneViews";
 import { evaluateSignals } from "../services/safety";
 import { Check, BatteryLow, Satellite, AlertTriangle } from "lucide-react";
@@ -343,10 +342,7 @@ export function CaregiverPhone() {
                 )}
               </div>
               {!s.alerts.length && (
-                <p>
-                  No updates yet. Send a check-in from Today to try the shared
-                  experience.
-                </p>
+                <p>No alerts yet. Talk and check-ins appear below.</p>
               )}
               <ul>
                 {s.alerts.slice(0, 8).map((a) => (
@@ -383,7 +379,7 @@ export function CaregiverPhone() {
               >
                 <h4>Send Momo a message</h4>
                 <div className="cph-msg-chips">
-                  {["I'm on my way", "Stay where you are", "I love you", "See you soon"].map(
+                  {["I'm on my way", "Stay here", "I love you", "See you soon"].map(
                     (quick) => (
                       <button
                         key={quick}
@@ -613,14 +609,6 @@ function CaregiverModeDock() {
   );
 }
 
-const statusId: Record<string, string> = {
-  "No active alerts": "Tidak ada peringatan",
-  "Check-in Needed": "Perlu disapa",
-  "Guidance Active": "Panduan aktif",
-  "Caregiver Assistance Requested": "Bantuan diminta",
-  "Simulated SOS": "SOS simulasi",
-};
-
 // Detailed device readings live in Care tools so Today stays scannable.
 function PhoneDeviceDetails() {
   const s = useStore();
@@ -766,50 +754,6 @@ function PhoneToday() {
         ? "calm"
         : "attention";
   const alerting = tone !== "calm";
-  const heading =
-    takenOff && !isEmergency
-      ? t("watchTakenOff")
-      : zone.active && s.mode === "NORMAL"
-        ? t("zoneOutside")
-        : familyRequestDone
-          ? t("requestDoneTitle")
-          : lang === "id"
-            ? (statusId[status[s.mode]] ?? status[s.mode])
-            : status[s.mode];
-  const subtitle = isEmergency
-    ? t("sosSub")
-    : offline
-      ? t("offlineLastSeen", {
-          where: shortLocation.charAt(0).toLowerCase() + shortLocation.slice(1),
-        })
-      : takenOff
-        ? t("watchTakenOffDetail")
-        : zone.active && s.mode !== "GUIDED_RETURN"
-          ? t("zoneFor", {
-              min: Math.floor(zone.vmin),
-              km: (zone.distanceM / 1000).toFixed(2),
-            })
-          : s.mode === "GUIDED_RETURN"
-            ? t("walkingHome", { wearer: first })
-            : s.checkIn?.stage === "question"
-              ? t("waitingAnswer", { wearer: first })
-              : waiting
-                ? requestContact(s)
-                  ? t("callWants", {
-                      wearer: first,
-                      name: requestContact(s)!.name,
-                    })
-                  : t("familySub")
-                : familyRequestDone
-                  ? t("familyReplyDone", {
-                      caregiver:
-                        requestContact(s)?.name ?? s.settings.caregiver,
-                    })
-                  : arrivedHome
-                    ? t("arrivedSummary", { wearer: first })
-                    : s.mode === "NORMAL" && !findings.length
-                      ? t("calmSub")
-                      : t("changedSub");
   const sendCheckIn = () => {
     s.event("CHECK");
     // A paired watch shows the same question; the simulated one renders below.
@@ -853,6 +797,60 @@ function PhoneToday() {
       ? s.familyRequest
       : null;
   const callee = requestContact(s)?.name ?? s.settings.caregiver;
+  // Today's headline is the single fact; the line below is the single next
+  // action. Details stay in their own cards so this one never needs three lines.
+  const card: { headline: string; next: string } = (() => {
+    const secondary = s.settings.emergency.split(" ")[0];
+    if (isEmergency) {
+      if (policeStation)
+        return { headline: "Police are coming", next: "review the SOS · Demo" };
+      return {
+        headline: "Simulated SOS",
+        next: offerPolice ? "call the police station" : "acknowledge the SOS",
+      };
+    }
+    if (missedStop)
+      return {
+        headline: `${first} missed the stop`,
+        next: "call the police station",
+      };
+    if (ringingCall)
+      return {
+        headline: `${first} is calling`,
+        next: "answer or decline",
+      };
+    if (offline)
+      return { headline: "Watch offline", next: "send a check-in" };
+    if (takenOff)
+      return { headline: "Watch taken off", next: "ring the watch with Find My" };
+    if (familyRequestDone)
+      return { headline: "Request done", next: "send a check-in" };
+    if (zone.active && s.mode === "GUIDED_RETURN")
+      return { headline: "Guidance Active", next: "follow the route home" };
+    if (zone.active && s.mode === "NORMAL") {
+      const step = activeLadderStep(zone);
+      if (step === 1)
+        return { headline: "Outside the safe zone", next: "send a check-in" };
+      if (step === 2) return { headline: "Still outside", next: "send a check-in" };
+      if (step === 3)
+        return { headline: "Family alerted", next: `call ${secondary}` };
+      return { headline: "Simulated SOS", next: "acknowledge the SOS" };
+    }
+    if (s.mode === "GUIDED_RETURN")
+      return { headline: "Guidance Active", next: "follow the route home" };
+    if (s.checkIn?.stage === "question")
+      return {
+        headline: "Check-in Needed",
+        next: `wait for ${first} to answer`,
+      };
+    if (waiting)
+      return { headline: "Call requested", next: "acknowledge the request" };
+    if (arrivedHome)
+      return { headline: "No active alerts", next: `${first} is home · stay calm` };
+    if (findings.length)
+      return { headline: "Something changed", next: "review the details below" };
+    return { headline: "No active alerts", next: "send a check-in" };
+  })();
   return (
     <div className={`cph-today ${alerting ? "cph-today-alert" : ""}`}>
       {ringingCall && (
@@ -887,61 +885,64 @@ function PhoneToday() {
                 : t("needsAttention")}
           </span>
         </div>
-        {missedStop ? (
-          <DemoPoliceStation
-            key={missedStop.id}
-            position={missedStop.position}
-            companion={s.settings.companionName}
-          />
-        ) : (
-          <>
-            <h3 className="cph-hero-title">{heading}</h3>
-            <p className="cph-hero-sub">
-              {offerPolice ? t("sosPoliceQuestion") : subtitle}
-            </p>
-          </>
-        )}
-        {offerPolice && emergency && (
-          <div className="cph-sos-police" aria-label={t("sosPoliceDemo")}>
-            <strong>{offerPolice.name}</strong>
-            <p className="cph-hero-sub">
-              {t("demoPoliceDistance", {
-                metres: Math.round(offerPolice.distance),
-              })}
-            </p>
-            <p className="cph-hero-sub">{t("sosPoliceDemo")}</p>
-            <div className="cph-sos-police-actions">
-              <button
-                type="button"
-                className="button"
-                onClick={() =>
-                  simulatePoliceNotification(
-                    `Caregiver simulated calling ${offerPolice.name} after an SOS`,
-                    { alertId: emergency.id, station: offerPolice.name },
-                  )
-                }
-              >
-                {t("sosCallPolice")}
-              </button>
-              <button
-                type="button"
-                className="button light"
-                onClick={() => s.dismissSosPolicePrompt(emergency.id)}
-              >
-                {t("sosPoliceNotNow")}
-              </button>
-            </div>
-          </div>
-        )}
-        {isEmergency && policeStation && (
-          <p role="status" className="cph-sos-police">
-            {t("sosPoliceCalling", { station: policeStation })}
-          </p>
-        )}
+        <h3 className="cph-hero-title">{card.headline}</h3>
+        <p className="cph-hero-sub">
+          <strong>Next:</strong> {card.next}
+        </p>
         {s.mode === "CHECK_IN" && s.checkIn?.stage === "question" && (
           <span className="phone-live-dot" aria-hidden="true" />
         )}
       </section>
+      {missedStop && (
+        <DemoPoliceStation
+          key={missedStop.id}
+          position={missedStop.position}
+          companion={s.settings.companionName}
+        />
+      )}
+      {offerPolice && emergency && (
+        <section
+          className="cph-police-card urgent"
+          aria-label={t("sosPoliceDemo")}
+        >
+          <h3>{t("sosPoliceQuestion")}</h3>
+          <p className="cph-police-station">
+            <strong>{offerPolice.name}</strong>
+            <small>
+              {t("demoPoliceDistance", {
+                metres: Math.round(offerPolice.distance),
+              })}
+            </small>
+          </p>
+          <p className="cph-hero-sub">{t("sosPoliceDemo")}</p>
+          <div className="cph-police-actions">
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                simulatePoliceNotification(
+                  `Caregiver simulated calling ${offerPolice.name} after an SOS`,
+                  { alertId: emergency.id, station: offerPolice.name },
+                )
+              }
+            >
+              {t("sosCallPolice")}
+            </button>
+            <button
+              type="button"
+              className="button light"
+              onClick={() => s.dismissSosPolicePrompt(emergency.id)}
+            >
+              {t("sosPoliceNotNow")}
+            </button>
+          </div>
+        </section>
+      )}
+      {isEmergency && policeStation && (
+        <p role="status" className="cph-police-card cph-police-called">
+          {t("sosPoliceCalling", { station: policeStation })}
+        </p>
+      )}
 
       {/* Alerts stay immediately below the status, never buried in the scroll. */}
       {s.battery <= 20 && (
@@ -994,6 +995,7 @@ function PhoneToday() {
           </button>
           {offline && <p>{t("checkInWillWait")}</p>}
           {waiting && <p>{t("respondFirst")}</p>}
+          {takenOff && <p>{t("watchTakenOffDetail")}</p>}
           {find.ringing && (
             <p className="phone-find-note" role="status">
               {t("findNote")}

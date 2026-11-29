@@ -37,7 +37,9 @@ test("Call shows three faces that fit, and the picked person is asked", async ({
 
   await watch(page).getByRole("button", { name: "Call family: Sam" }).click();
   await expect(watch(page).getByText("Sam").first()).toBeVisible();
-  await expect(phone(page).getByText(/wants to call Sam/)).toBeVisible();
+  await expect(phone(page).locator(".cph-hero-sub")).toHaveText(
+    "Next: answer or decline",
+  );
   await page.waitForTimeout(700);
   await page.screenshot({ path: "docs/lane-call-c1/after-call-sam.png" });
 });

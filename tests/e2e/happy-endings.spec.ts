@@ -49,12 +49,9 @@ test("Arrives home ends the guided walk on both screens", async ({ page }) => {
         exact: true,
       }),
     ).toBeVisible();
-    await expect(
-      phone(page).getByText(
-        "Demo walk done · Alex is home.",
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(phone(page).locator(".cph-hero-sub")).toHaveText(
+      "Next: Alex is home · stay calm",
+    );
     await expectClearNav(page, `arrived ${size.width}x${size.height}`);
   }
 });
@@ -78,10 +75,8 @@ test("Family calls back closes the request on both screens", async ({
       phone(page).getByRole("heading", { name: "Request done", exact: true }),
     ).toBeVisible();
     await expect(
-      phone(page).getByText("Request done · Jamie Chen replied.", {
-        exact: true,
-      }),
-    ).toBeVisible();
+      phone(page).locator(".cph-hero-sub"),
+    ).toHaveText("Next: send a check-in");
     await expect(
       phone(page).getByText("All calm", { exact: true }),
     ).toBeVisible();
