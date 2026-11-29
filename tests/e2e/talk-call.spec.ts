@@ -175,3 +175,51 @@ test("the caregiver phone keeps a short Talk log (follow-up)", async ({
   await expect(row).toContainText("Take me home");
   await expect(row).toContainText("Okay, let's go home.");
 });
+
+test("the caregiver sends Momo a message from a chip (T4)", async ({
+  page,
+}) => {
+  // The phone (Updates → Send Momo a message): one tap on a quick chip.
+  await page
+    .getByRole("navigation", { name: "Phone views" })
+    .getByRole("button", { name: "Updates" })
+    .click();
+  await page.getByRole("button", { name: "I'm on my way" }).click();
+  // The watch: the sender's face, one big line, SOS stays, OK returns home.
+  await expect(watch(page).getByText("Jamie: I'm on my way")).toBeVisible();
+  await expect(
+    watch(page).getByRole("button", { name: "OK", exact: true }),
+  ).toBeVisible();
+  await expect(
+    watch(page).getByRole("button", { name: /SOS Hold for 3 seconds/ }),
+  ).toBeVisible();
+  await watch(page).getByRole("button", { name: "OK", exact: true }).click();
+  await expect(
+    watch(page).getByRole("button", { name: "Help me home" }),
+  ).toBeVisible();
+});
+
+test("a typed caregiver message reaches the watch and the Talk log (T4)", async ({
+  page,
+}) => {
+  const text = "Call me when you get there";
+  await page
+    .getByRole("navigation", { name: "Phone views" })
+    .getByRole("button", { name: "Updates" })
+    .click();
+  await page.getByRole("textbox", { name: "Message to Momo" }).fill(text);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(watch(page).getByText(`Jamie: ${text}`)).toBeVisible();
+  await watch(page).getByRole("button", { name: "OK", exact: true }).click();
+  await expect(
+    watch(page).getByRole("button", { name: "Help me home" }),
+  ).toBeVisible();
+  // The Updates view logs it as a caregiver line.
+  await page
+    .getByRole("navigation", { name: "Phone views" })
+    .getByRole("button", { name: "Updates" })
+    .click();
+  const row = page.locator(".cph-talk-log li.from-caregiver").first();
+  await expect(row).toBeVisible();
+  await expect(row).toContainText(text);
+});

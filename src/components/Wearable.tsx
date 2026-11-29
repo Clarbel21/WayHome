@@ -25,6 +25,7 @@ import { activeLadderStep, useZone, legTarget } from "../zone/store";
 import { planRoute } from "../zone/route";
 import { useWatchUi } from "./watchUi";
 import { useTalkLog } from "./talkLog";
+import { useMomoMessage } from "./momoMessage";
 import { MemoryGardenExperience } from "../memory/MemoryPlayer";
 import {
   useStore,
@@ -124,6 +125,12 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   // one says goodbye and returns home.
   const [talkNudged, setTalkNudged] = useState(false);
   const recRef = useRef<any>(null);
+  // T4: the caregiver's message on the watch (phone → watch, text only).
+  const momoMsg = useMomoMessage((m) => m.msg);
+  const dismissMomoMsg = () => {
+    useMomoMessage.getState().dismiss();
+    if (talk !== null) setTalk(null);
+  };
   const talkEpoch = useRef(0);
   const lastArrival = useRef<string | null>(null);
   useEffect(() => {
@@ -255,6 +262,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
         : modeMessage(lang, s.mode, name);
   // The person being called: the face the wearer picked, else the caregiver.
   const caregiver = requestContact(s)?.name ?? s.settings.caregiver;
+  const caregiverFirst = caregiver.split(" ")[0];
   const experienceMode = s.settings.experienceMode;
   const experienceModeLabel =
     experienceMode === "focus"
@@ -611,6 +619,16 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     if (experienceMode === "dialogue") s.chooseAssistance("home");
     else setTalk(null);
   }; // Opening Talk is like answering a call: Momo greets, then listens.
+  // T4: Momo reads the caregiver's message aloud (voice toggle respected)
+  // and the microphone takes a break while the message is on screen.
+  const momoMsgText = momoMsg?.text;
+  const momoMsgAt = momoMsg?.at ?? 0;
+  useEffect(() => {
+    if (!momoMsgText) return;
+    stopListening();
+    speakOut(caregiverFirst + ": " + momoMsgText);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [momoMsgAt]);
   const talkOpen = s.mode === "NORMAL" && talk !== null;
   const talkFns = useRef({
     startListening,
@@ -698,6 +716,24 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
             <Phone size={18} /> {t("callFamily")}
           </button>
         </div>
+      </div>
+    );
+  } else if (momoMsg) {
+    // T4: the caregiver sent Momo a message. One big line with the
+    // sender's face; OK returns home. Momo reads it aloud (the Care
+    // tools voice toggle mutes her). SOS stays in the footer.
+    screenKey = "momo-message";
+    screen = (
+      <div className="watch-landmark wos-center wos-momo-msg">
+        <div className="avatar none wos-msg-avatar" aria-hidden="true">
+          {caregiver.slice(0, 1)}
+        </div>
+        <p className="wos-msg-line">
+          <strong>{caregiverFirst}:</strong> {momoMsg.text}
+        </p>
+        <button className="watch-action wos-primary" onClick={dismissMomoMsg}>
+          OK
+        </button>
       </div>
     );
   } else if (

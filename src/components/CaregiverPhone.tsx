@@ -16,6 +16,8 @@ import {
 import { useCare } from "../care/store";
 import { useFind } from "../services/find";
 import { useTalkLog } from "./talkLog";
+import { useMomoMessage } from "./momoMessage";
+
 import {
   useCaregiverPopups,
   type CaregiverPopup,
@@ -92,6 +94,19 @@ export function CaregiverPhone() {
   const t = useT();
   useCare((s) => s.receipts.length);
   const talkLog = useTalkLog();
+  const momoMsg = useMomoMessage();
+  const [msgDraft, setMsgDraft] = useState("");
+  const [msgSent, setMsgSent] = useState(false);
+  // Send Momo a message: the watch shows one line until the wearer taps OK.
+  const sendMomoMessage = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    momoMsg.send(trimmed);
+    useTalkLog.getState().addLine(trimmed, "", "caregiver");
+    setMsgDraft("");
+    setMsgSent(true);
+    window.setTimeout(() => setMsgSent(false), 2000);
+  };
   // First run opens setup once; a cookie lets Care tools reopen it later.
   const [view, setView] = useState<PhoneView>(() =>
     hasSeenSetup() ? "today" : "setup",
@@ -363,6 +378,52 @@ export function CaregiverPhone() {
                 ))}
               </ul>
               <section
+                className="phone-talk-send cph-msg"
+                aria-label="Send Momo a message"
+              >
+                <h4>Send Momo a message</h4>
+                <div className="cph-msg-chips">
+                  {["I'm on my way", "Stay where you are", "I love you", "See you soon"].map(
+                    (quick) => (
+                      <button
+                        key={quick}
+                        className="cph-msg-chip"
+                        onClick={() => sendMomoMessage(quick)}
+                      >
+                        {quick}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <form
+                  className="cph-msg-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    sendMomoMessage(msgDraft);
+                  }}
+                >
+                  <input
+                    className="cph-msg-input"
+                    value={msgDraft}
+                    maxLength={40}
+                    placeholder="Type a short message (40 characters)"
+                    aria-label="Message to Momo"
+                    onChange={(event) => setMsgDraft(event.target.value)}
+                  />
+                  <button
+                    className="button cph-msg-send"
+                    disabled={!msgDraft.trim()}
+                  >
+                    Send
+                  </button>
+                </form>
+                {msgSent && (
+                  <p className="cph-msg-sent" role="status">
+                    Sent to the watch.
+                  </p>
+                )}
+              </section>
+              <section
                 className="phone-talk-log cph-talk-log"
                 aria-label="Talk log"
               >
@@ -377,7 +438,12 @@ export function CaregiverPhone() {
                     {[...talkLog.lines].reverse().map((line) => (
                       <li
                         key={line.at}
-                        className={line.matters ? "matters" : ""}
+                        className={[
+                          line.matters ? "matters" : "",
+                          line.from === "caregiver" ? "from-caregiver" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
                       >
                         <time>
                           {new Date(line.at).toLocaleTimeString([], {
@@ -663,6 +729,7 @@ function DemoPoliceStation({
 // Safety rules stay in the store.
 function PhoneToday() {
   const s = useStore();
+
   const lang = useLang((l) => l.lang);
   const t = useT();
   const find = useFind();

@@ -1764,3 +1764,52 @@
   background: var(--cph-surface);
   color: var(--cph-muted);
 }
+
+/* Send Momo a message (Today): four quick chips + an optional short
+   typed line (40 characters). Text only — the watch shows one big line. */
+.cph-msg {
+  margin: 10px 0 0;
+}
+.cph-msg-title {
+  margin: 0 0 6px;
+}
+.cph-msg-chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.cph-msg-chip {
+  min-height: 40px;
+  border: 1px solid #c9d6c2;
+  border-radius: 10px;
+  background: #f2f6ee;
+  color: #2f4d3d;
+  font-weight: 600;
+  padding: 6px 8px;
+}
+.cph-msg-chip:active {
+  background: #e2ecdc;
+}
+.cph-msg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.cph-msg-input {
+  min-height: 40px;
+  border: 1px solid #c9d6c2;
+  border-radius: 10px;
+  padding: 6px 9px;
+  font-size: 13px;
+  color: #1d2b24;
+  background: #fff;
+}
+.cph-msg-send:disabled {
+  opacity: 0.45;
+}
+.cph-msg-sent {
+  font-size: 12px;
+  color: #3f6b47;
+  margin: 4px 0 0;
+}
