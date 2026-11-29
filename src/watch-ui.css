@@ -2659,3 +2659,36 @@ html
     bottom: 2px;
   }
 }
+
+/* ---------------------------------------------- caregiver message (T4) */
+/* The caregiver sent Momo a message: the sender's face, one big line,
+   OK back home. SOS stays in the footer; nothing scrolls. */
+html .watch-area .watch .watch-screen.wh-screen.wos .wos-momo-msg {
+  gap: 8px;
+  padding-top: 4px;
+}
+html .watch-area .watch .watch-screen.wh-screen.wos .wos-msg-avatar {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto;
+  font-size: 17px;
+}
+html .watch-area .watch .watch-screen.wh-screen.wos .wos-msg-line {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--wh-ink);
+  overflow-wrap: anywhere;
+}
+html .watch-area .watch .watch-screen.wh-screen.wos .wos-msg-line strong {
+  font-weight: 750;
+}
+html .watch-area .watch .watch-screen.wh-screen.wos .wos-momo-msg .wos-primary {
+  min-height: 45px;
+}
+
+/* The caregiver's lines in the phone Talk log (sent-message tint). */
+.cph-talk-log li.from-caregiver {
+  background: #eef4fb;
+  border-color: #c9dcef;
+}
