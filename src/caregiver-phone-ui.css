@@ -1360,6 +1360,33 @@
   font-weight: 750;
   cursor: pointer;
 }
+.cph-fm-message {
+  margin-top: 8px;
+}
+.cph-fm-recording {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cph-fm-recording audio {
+  width: 100%;
+  min-width: 0;
+}
+.cph-fm-recording .cph-fm-actions {
+  flex-wrap: wrap;
+}
+.cph-fm-download {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+}
 .cph-fm-form {
   display: grid;
   gap: 8px;

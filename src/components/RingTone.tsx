@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { callMessageKey } from "../care/callMessages";
+import { getMedia } from "../memory/media";
 
 // Call lane C2. While the ringing screen is shown, play a soft phone ring
 // (two short tones, then a pause) and buzz phones that support vibration.
@@ -54,17 +56,37 @@ export function RingTone() {
   return null;
 }
 
-// When the call is answered, play that person's recorded message if the
-// team has added one: public/audio/call-<contact id>.mp3 (e.g. call-jamie.mp3).
-// Missing file = silence; nothing breaks.
 export function CallRecording({ contactId }: { contactId?: string }) {
   useEffect(() => {
     if (!contactId || typeof Audio === "undefined") return;
-    const audio = new Audio(
-      `${import.meta.env.BASE_URL}audio/call-${contactId}.mp3`,
-    );
-    void audio.play().catch(() => undefined);
-    return () => audio.pause();
+    const audio = new Audio();
+    let active = true;
+    let savedUrl: string | undefined;
+    const play = async () => {
+      const saved = await getMedia(callMessageKey(contactId)).catch(
+        () => undefined,
+      );
+      if (!active) return;
+      if (saved) {
+        savedUrl = URL.createObjectURL(saved);
+        audio.src = savedUrl;
+        try {
+          await audio.play();
+          return;
+        } catch {
+          // A recording that cannot play can still use the bundled clip.
+        }
+      }
+      if (!active) return;
+      audio.src = `${import.meta.env.BASE_URL}audio/call-${encodeURIComponent(contactId)}.mp3`;
+      await audio.play().catch(() => undefined);
+    };
+    void play();
+    return () => {
+      active = false;
+      audio.pause();
+      if (savedUrl) URL.revokeObjectURL(savedUrl);
+    };
   }, [contactId]);
   return null;
 }
