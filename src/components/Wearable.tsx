@@ -54,6 +54,8 @@ import { ResolveSOSButton } from "./ResolveSOSButton";
 import { SOSButton } from "./SOSButton";
 import { Sprout } from "./Sprout";
 import { Momo, talkMomoState } from "./Momo";
+import { Photo } from "./Photo";
+import { memoryTopic, talkMemories, type TalkMemory } from "./talkMemories";
 import "../watch-ui.css";
 import { useLang, useT, modeMessage, noteText } from "../i18n";
 import {
@@ -66,6 +68,7 @@ type TalkReply = "intro" | "comfort" | "where" | "who" | "nice";
 
 /** Talk: no reply for this long → back to the home screen (saves battery). */
 export const TALK_IDLE_MS = 7000;
+const TALK_PHOTO_MS = 3500;
 
 /** G4: uploaded portrait when present, the colour + initial otherwise. */
 function CallFaceAvatar({ contact }: { contact: FamilyContact }) {
@@ -104,16 +107,13 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   const [showModePicker, setShowModePicker] = useState(false);
   const [arrived, setArrived] = useState(false);
   // T1 Talk lane: Momo's chat. One exchange on screen (what the wearer said,
-  // what Momo answered), voice in via SpeechRecognition with a typed
-  // fallback, voice out via speechSynthesis (the Care tools voice toggle
+  // what Momo answered), voice in via SpeechRecognition, voice out via
+  // speechSynthesis (the Care tools voice toggle
   // mutes her). No network, no medical content — kind keyword replies.
   const [chat, setChat] = useState<{ you: string | null; momo: string | null }>(
     { you: null, momo: null },
   );
   const [listening, setListening] = useState(false);
-  // Speech callbacks can run before React re-renders, so the mic guard uses
-  // a ref; otherwise Momo's own voice could leave the mic off after a reply.
-  const listeningRef = useRef(false);
   // Momo's Talk face follows her voice: speaking while a line plays, then
   // listening once the mic is on again. No text or button is added.
   const [momoSpeaking, setMomoSpeaking] = useState(false);
@@ -126,6 +126,11 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   // First quiet spell: Momo asks "Are you still there?" once; the second
   // one says goodbye and returns home.
   const [talkNudged, setTalkNudged] = useState(false);
+  const [memoryTurn, setMemoryTurn] = useState<{
+    kind: "offer" | "photo";
+    card: TalkMemory;
+  } | null>(null);
+  const memoryTimer = useRef<number | null>(null);
   const recRef = useRef<any>(null);
   // T4: the caregiver's message on the watch (phone → watch, text only).
   const momoMsg = useMomoMessage((m) => m.msg);
@@ -386,18 +391,31 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   let screen: React.ReactNode;
   let screenKey: string = s.mode;
 
-  // --- T1 Talk lane: Momo's chat (voice in/out, typed fallback). -------
+  // --- Talk lane: Momo's hands-free chat. -----------------------------
   const speechSupported =
     typeof window !== "undefined" &&
     ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
-  const stopListening = () => {
-    try {
-      recRef.current?.stop();
-    } catch {
-      /* already stopped */
-    }
-    listeningRef.current = false;
+  const stopListening = (then?: () => void) => {
+    const rec = recRef.current;
     setListening(false);
+    if (!rec) {
+      then?.();
+      return;
+    }
+    const finish = () => {
+      if (recRef.current !== rec) return;
+      recRef.current = null;
+      then?.();
+    };
+    if (!then) recRef.current = null;
+    rec.onresult = null;
+    rec.onend = finish;
+    rec.onerror = finish;
+    try {
+      rec.stop();
+    } catch {
+      finish();
+    }
   };
   // Momo speaks, then listens again (hands-free, like a phone call).
   const speakOut = (text: string, then?: () => void) => {
@@ -423,7 +441,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   };
   // Keyword replies reuse the established talk lines (rule 7 — the ESP32
   // carries the same words). Kind, first person, ≤ 8 words, no advice.
-  const momoReply = (said: string): string => {
+  const momoReply = (said: string) => {
     const q = said.toLowerCase();
     const has = (...words: string[]) => words.some((w) => q.includes(w));
     if (has("where", "di mana", "dimana")) return `${t("nearHome")} · Demo`;
@@ -433,8 +451,45 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
       return t("talkComfort");
     if (has("nice", "glad", "senang", "cerita"))
       return t("talkSomethingNiceReply");
-    return t("talkIntro");
   };
+  function clearMemoryTimer() {
+    if (memoryTimer.current !== null) window.clearTimeout(memoryTimer.current);
+    memoryTimer.current = null;
+  }
+  function showMemory(card: TalkMemory, said?: string) {
+    clearMemoryTimer();
+    setTalkNudged(false);
+    setMemoryTurn({ kind: "photo", card });
+    setChat({ you: null, momo: card.memory });
+    if (said) useTalkLog.getState().addLine(said, card.memory);
+    const epoch = talkEpoch.current;
+    speakOut(card.memory, () => {
+      memoryTimer.current = window.setTimeout(() => {
+        if (talkEpoch.current !== epoch) return;
+        memoryTimer.current = null;
+        setMemoryTurn(null);
+        setTalkActivity(Date.now());
+        talkFns.current.startListening();
+      }, TALK_PHOTO_MS);
+    });
+  }
+  function answerMemoryOffer(yes: boolean, said?: string) {
+    const card = memoryTurn?.kind === "offer" ? memoryTurn.card : null;
+    if (!card) return;
+    stopListening(() => {
+      if (yes) {
+        showMemory(card, said);
+      } else {
+        setMemoryTurn(null);
+        setTalkNudged(false);
+        setTalkActivity(Date.now());
+        const reply = "That's okay.";
+        setChat({ you: null, momo: reply });
+        if (said) useTalkLog.getState().addLine(said, reply);
+        speakOut(reply, startListening);
+      }
+    });
+  }
   const handleWearerLine = (said: string) => {
     const line = said.trim().slice(0, 60);
     if (!line) return;
@@ -445,6 +500,30 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
       useTalkLog.getState().addLine(line, reply);
       speakOut(reply, startListening);
     };
+    const chatting = lang === "en" && (talkStage === "chat" || experienceMode === "dialogue");
+    if (chatting && memoryTurn?.kind === "offer") {
+      const no = /^(?:no|nope|not now|maybe later)\b/i.test(line);
+      const yes = /^(?:yes|yeah|yep|okay|ok|sure|please do)\b/i.test(line);
+      if (no || yes) {
+        answerMemoryOffer(!no, line);
+        return;
+      }
+    }
+    setMemoryTurn(null);
+    const offerMemory = (card: TalkMemory | undefined) => {
+      if (!card) return false;
+      setMemoryTurn({ kind: "offer", card });
+      answer("Shall I tell you about the bakery?");
+      return true;
+    };
+    const topic = chatting ? memoryTopic(line) : undefined;
+    if (topic) {
+      const memories = talkMemories(t, s.familyContacts, s.gameEdits);
+      const card = memories.match(topic);
+      if (card) showMemory(card, line);
+      else if (!offerMemory(memories.offer)) answer(t("talkIntro"));
+      return;
+    }
     // T2: "take me home" starts the guided walk (H1). Momo confirms out
     // loud, then hands over to the guidance screen once she has spoken —
     // the voice toggle (Care tools) makes the handover instant.
@@ -534,7 +613,10 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
         return;
       }
     }
-    const reply = momoReply(line);
+    const knownReply = momoReply(line);
+    if (!knownReply && chatting &&
+      offerMemory(talkMemories(t, s.familyContacts, s.gameEdits).offer)) return;
+    const reply = knownReply ?? t("talkIntro");
     setChat({ you: line, momo: reply });
     setTalkActivity(Date.now());
     speakOut(reply, startListening);
@@ -543,32 +625,33 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     const Ctor =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
-    if (!Ctor || listeningRef.current) return;
+    if (!Ctor || recRef.current) return;
     const rec = new Ctor();
     rec.lang = lang === "id" ? "id-ID" : "en-US";
     rec.interimResults = false;
     rec.maxAlternatives = 1;
     // Always the latest handler: the answer depends on the current stage.
-    rec.onresult = (event: any) =>
-      talkFns.current.handleWearerLine(
-        event.results?.[0]?.[0]?.transcript ?? "",
-      );
-    rec.onend = () => {
-      listeningRef.current = false;
+    rec.onresult = (event: any) => {
+      if (recRef.current !== rec) return;
+      const line = event.results?.[0]?.[0]?.transcript;
+      if (typeof line === "string" && line.trim()) {
+        // Wait for the recognition session to end before speaking or reopening it.
+        stopListening(() => talkFns.current.handleWearerLine(line));
+      }
+    };
+    const ended = () => {
+      if (recRef.current !== rec) return;
+      recRef.current = null;
       setListening(false);
     };
-    rec.onerror = () => {
-      listeningRef.current = false;
-      setListening(false);
-    };
+    rec.onend = ended;
+    rec.onerror = ended;
     try {
-      rec.start();
       recRef.current = rec;
-      listeningRef.current = true;
+      rec.start();
       setListening(true);
     } catch {
-      listeningRef.current = false;
-      setListening(false);
+      ended();
     }
   }
   const outsideZone = z.active;
@@ -577,8 +660,8 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   function answerTalkQuestion(yes: boolean, said?: string) {
     setTalkNudged(false);
     setTalkActivity(Date.now());
-    stopListening();
     if (outsideZone && yes) {
+      stopListening();
       // "Yes, guide me home" → the guided walk (H1), after Momo confirms.
       const reply = t("talkGoHome");
       setChat({ you: said ?? null, momo: reply });
@@ -595,6 +678,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
       return;
     }
     if (!outsideZone && !yes) {
+      stopListening();
       // "Not now" → a kind goodbye, then home.
       const reply = t("talkBye");
       setChat({ you: said ?? null, momo: reply });
@@ -610,10 +694,12 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     const reply = t("talkChatStart");
     setChat({ you: said ?? null, momo: reply });
     if (said) useTalkLog.getState().addLine(said, reply);
-    speakOut(reply, startListening);
+    stopListening(() => speakOut(reply, startListening));
   }
   const closeTalk = () => {
     talkEpoch.current++;
+    clearMemoryTimer();
+    setMemoryTurn(null);
     stopListening();
     setMomoSpeaking(false);
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -627,6 +713,11 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   const momoMsgAt = momoMsg?.at ?? 0;
   useEffect(() => {
     if (!momoMsgText) return;
+    if (memoryTurn) {
+      talkEpoch.current++;
+      clearMemoryTimer();
+      setMemoryTurn(null);
+    }
     stopListening();
     speakOut(caregiverFirst + ": " + momoMsgText);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -643,6 +734,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     if (!talkOpen) return;
     setTalkStage(experienceMode === "dialogue" ? "chat" : "ask");
     setTalkNudged(false);
+    setMemoryTurn(null);
     setChat({ you: null, momo: null });
     setTalkActivity(Date.now());
     talkFns.current.speakOut(
@@ -651,16 +743,13 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     );
     return () => {
       talkEpoch.current++;
-      try {
-        recRef.current?.stop();
-      } catch {
-        /* already stopped */
-      }
+      clearMemoryTimer();
+      stopListening();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [talkOpen]);
   useEffect(() => {
-    if (!talkOpen || experienceMode === "dialogue") return;
+    if (!talkOpen || experienceMode === "dialogue" || memoryTurn?.kind === "photo") return;
     const speaking =
       "speechSynthesis" in window && window.speechSynthesis.speaking;
     const timer = window.setTimeout(
@@ -670,6 +759,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
         else if (!talkNudged) {
           // First quiet spell: ask once, then keep listening.
           setTalkNudged(true);
+          setMemoryTurn(null);
           setChat({ you: null, momo: t("talkStillThere") });
           setTalkActivity(Date.now());
           talkFns.current.speakOut(t("talkStillThere"), () =>
@@ -680,7 +770,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
       speaking ? 1000 : TALK_IDLE_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [talkOpen, talkActivity, experienceMode, talkNudged]);
+  }, [talkOpen, talkActivity, experienceMode, talkNudged, memoryTurn]);
 
   if (s.mode === "EMERGENCY_SIMULATED") {
     screen = (
@@ -1331,41 +1421,50 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     // T1: Momo's character + chat. Her face is the biggest thing, her line
     // is the one line on screen; the wearer just talks (no typing).
     screenKey = "talk-chat";
-    const asking = talkStage === "ask" && experienceMode !== "dialogue";
-    const reply = chat.momo ?? (asking ? talkGreeting : t("talkChatStart"));
+    const opening = talkStage === "ask" && experienceMode !== "dialogue";
+    const offering = memoryTurn?.kind === "offer";
+    const memoryPhoto = memoryTurn?.kind === "photo" ? memoryTurn.card : null;
+    const asking = opening || offering;
+    const reply = chat.momo ?? (opening ? talkGreeting : t("talkChatStart"));
     const momoState = talkMomoState(listening, momoSpeaking);
     screen = (
       <div className={`wos-talk ${asking ? "wos-talk-asking" : ""}`}>
         {experienceMode === "dialogue" && (
           <span className="wos-profile-label">DIALOGUE MODE</span>
         )}
-        <div className="wos-momo" aria-hidden="true">
-          <Momo state={momoState} />
-        </div>
+        {memoryPhoto ? (
+          <div className="wos-talk-memory-photo">
+            <Photo src={memoryPhoto.photo} mediaId={memoryPhoto.photoId} alt={memoryPhoto.answer} />
+          </div>
+        ) : (
+          <div className="wos-momo" aria-hidden="true">
+            <Momo state={momoState} />
+          </div>
+        )}
         <p className="wos-bubble" aria-live="polite">
           {reply}
         </p>
-        {chat.you && <p className="wos-you-said">“{chat.you}”</p>}
+        {chat.you && !memoryTurn && <p className="wos-you-said">“{chat.you}”</p>}
         <div className="wos-chat-actions">
           {/* The opening question can be answered by voice or one big tap. */}
           {asking && (
             <div className="wos-talk-answers">
               <button
                 className="watch-action wos-primary"
-                onClick={() => answerTalkQuestion(true)}
+                onClick={() => offering ? answerMemoryOffer(true) : answerTalkQuestion(true)}
               >
-                {outsideZone ? (
+                {offering ? null : outsideZone ? (
                   <House size={18} aria-hidden="true" />
                 ) : (
                   <MessageCircle size={18} aria-hidden="true" />
                 )}
-                {outsideZone ? t("talkYesGuide") : t("talkYesChat")}
+                {offering ? "Yes" : outsideZone ? t("talkYesGuide") : t("talkYesChat")}
               </button>
               <button
                 className="watch-action wos-secondary"
-                onClick={() => answerTalkQuestion(false)}
+                onClick={() => offering ? answerMemoryOffer(false) : answerTalkQuestion(false)}
               >
-                {outsideZone ? t("talkJustChat") : t("talkNotNow")}
+                {offering ? "No" : outsideZone ? t("talkJustChat") : t("talkNotNow")}
               </button>
             </div>
           )}
@@ -1374,7 +1473,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
           <p
             className={`wos-listening ${listening ? "on" : ""}`}
             role="status"
-            hidden={asking}
+            hidden={asking || !!memoryPhoto}
           >
             <Mic size={18} aria-hidden="true" />
             {lang === "id" ? "Mendengarkan…" : "Listening…"}

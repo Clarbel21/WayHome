@@ -2526,6 +2526,20 @@ html .watch-area .watch .watch-screen.wh-screen.wos .wos-listening.on svg {
   }
 }
 
+/* Talk: memory images use the existing space above the reply. */
+html .watch-area .watch .watch-screen.wh-screen.wos .wos-talk-memory-photo {
+  flex: 0 1 110px;
+  min-height: 0;
+  width: 100%;
+  height: clamp(62px, 12vh, 110px);
+}
+html .watch-area .watch .watch-screen.wh-screen.wos .wos-talk-memory-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
 /* Talk: the opening question's two big answers (voice works too). */
 html .watch-area .watch .watch-screen.wh-screen.wos .wos-talk-answers {
   display: grid;
