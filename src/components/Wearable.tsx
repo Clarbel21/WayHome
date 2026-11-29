@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { activeLadderStep, useZone, legTarget } from "../zone/store";
 import { planRoute } from "../zone/route";
+import { logWatchButton } from "../activity";
 import { useWatchUi } from "./watchUi";
 import { useTalkLog } from "./talkLog";
 import { useMomoMessage } from "./momoMessage";
@@ -280,10 +281,13 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   const reportWatchAction = (
     label: string,
     level: CaregiverPopupLevel = "awareness",
-  ) =>
+    screen = "",
+  ) => {
     useCaregiverPopups
       .getState()
       .notify(`${wearerFirst} used the watch`, label, level);
+    logWatchButton(label, screen, level === "urgent");
+  };
   const captureWatchAction = (event: MouseEvent<HTMLDivElement>) => {
     const button = (event.target as HTMLElement).closest("button");
     if (
@@ -302,7 +306,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
       : /home|mode|guidance|okay|not yet|see it|arrived|help|call/i.test(label)
         ? "awareness"
         : "routine";
-    reportWatchAction(label.slice(0, 90), level);
+    reportWatchAction(label.slice(0, 90), level, screenKey);
   };
   const guidanceBlocked =
     !s.connected || !s.worn || s.signals.gpsConfidence < 0.6;
@@ -625,6 +629,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     const reply = knownReply ?? t("talkIntro");
     setChat({ you: line, momo: reply });
     setTalkActivity(Date.now());
+    useTalkLog.getState().addLine(line, reply);
     speakOut(reply, startListening);
   };
   function startListening() {

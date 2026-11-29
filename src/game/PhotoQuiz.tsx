@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Photo } from "../components/Photo";
 import { Momo } from "../components/Momo";
+import { logGameRound } from "../activity";
 
 /**
  * Reusable watch quiz shell (Game lane). G1 feeds it landmark photos; G2
@@ -140,7 +141,14 @@ export function PhotoQuiz({
             type="button"
             className="wos-game-choice"
             key={choice}
-            onClick={() => setPicked(choice)}
+            onClick={() => {
+              setPicked(choice);
+              logGameRound(
+                deck.id,
+                choice === card?.answer,
+                deck.cards.length,
+              );
+            }}
             {...quiet}
           >
             {choice}

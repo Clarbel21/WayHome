@@ -55,6 +55,7 @@ import {
   navigable,
   requestContact,
   sosPoliceDeadline,
+  type Alert,
 } from "../store";
 import { useLang, useT, timeAgo } from "../i18n";
 import { RADIUS_MAX, RADIUS_MIN, activeLadderStep, useZone } from "../zone/store";
@@ -91,6 +92,24 @@ const PHONE_EXPERIENCE_MODES = [
   { id: "focus", emoji: "🏠", name: "Focus" },
   { id: "dialogue", emoji: "💬", name: "Dialogue" },
 ] as const;
+
+/** Updates are read as a short timeline, not a flat wall of events. */
+function groupUpdates(alerts: Alert[]) {
+  const now = Date.now();
+  const today = new Date(now).toDateString();
+  const groups = [
+    { label: "Just now", items: [] as Alert[] },
+    { label: "Earlier today", items: [] as Alert[] },
+    { label: "Earlier", items: [] as Alert[] },
+  ];
+  for (const alert of alerts) {
+    if (now - alert.time < 5 * 60_000) groups[0].items.push(alert);
+    else if (new Date(alert.time).toDateString() === today)
+      groups[1].items.push(alert);
+    else groups[2].items.push(alert);
+  }
+  return groups.filter((group) => group.items.length);
+}
 
 type PhoneView =
   | "more"
@@ -365,35 +384,47 @@ export function CaregiverPhone() {
               {!s.alerts.length && (
                 <p>No alerts yet. Talk and check-ins appear below.</p>
               )}
-              <ul>
-                {s.alerts.slice(0, 8).map((a) => (
-                  <li
-                    key={a.id}
-                    className={`${a.urgent ? "urgent" : ""} ${a.read ? "is-read" : ""}`}
-                  >
-                    <span
-                      className={
-                        a.urgent ? "phone-alert-dot urgent" : "phone-alert-dot"
-                      }
-                    />
-                    <div>
-                      <strong>{a.title}</strong>
-                      <time dateTime={new Date(a.time).toISOString()}>
-                        {timeAgo(lang, a.time)}
-                      </time>
-                    </div>
-                    {!a.read && (
-                      <button
-                        className="text-button"
-                        aria-label={`Mark update read: ${a.title}`}
-                        onClick={() => s.read(a.id)}
+              {groupUpdates(s.alerts.slice(0, 8)).map((group) => (
+                <div className="cph-update-group" key={group.label}>
+                  <h4>{group.label}</h4>
+                  <ul>
+                    {group.items.map((a) => (
+                      <li
+                        key={a.id}
+                        className={`${a.urgent ? "urgent" : ""} ${a.read ? "is-read" : ""}`}
                       >
-                        Read
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                        <span
+                          className={
+                            a.urgent
+                              ? "phone-alert-dot urgent"
+                              : "phone-alert-dot"
+                          }
+                        />
+                        <div>
+                          <strong>
+                            {a.title}
+                            {a.urgent && (
+                              <span className="cph-urgent-tag">Urgent</span>
+                            )}
+                          </strong>
+                          <time dateTime={new Date(a.time).toISOString()}>
+                            {timeAgo(lang, a.time)}
+                          </time>
+                        </div>
+                        {!a.read && (
+                          <button
+                            className="text-button"
+                            aria-label={`Mark update read: ${a.title}`}
+                            onClick={() => s.read(a.id)}
+                          >
+                            Read
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
               <section
                 className="phone-talk-send cph-msg"
                 aria-label="Send Momo a message"
@@ -941,8 +972,13 @@ function PhoneToday() {
               })}
             </small>
           </p>
-          <p className="cph-hero-sub">{t("sosPoliceDemo")}</p>
-          {policeDeadline !== null && <SosPoliceCountdown deadline={policeDeadline} />}
+          {/* The countdown line already ends in "· Demo", so it replaces the
+              demo note instead of adding a line (keeps Today above the nav). */}
+          {policeDeadline !== null ? (
+            <SosPoliceCountdown deadline={policeDeadline} />
+          ) : (
+            <p className="cph-hero-sub">{t("sosPoliceDemo")}</p>
+          )}
           <div className="cph-police-actions">
             <button
               type="button"
