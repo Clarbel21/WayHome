@@ -1,3 +1,4 @@
+import { handleDisorientation } from "../disorientation";
 import { useZone } from "../zone/store";
 import { type WearInputs, type Attachment } from "./safety";
 import { useStore } from "../store";
@@ -12,6 +13,7 @@ export type DeviceEvent =
   | { type: "checkin_back" }
   | { type: "go_home" }
   | { type: "zone_decline" }
+  | { type: "disoriented"; source: number }
   | { type: "landmark_step"; step: number }
   | { type: "landmark_missed" }
   | { type: "landmark_seen_now" }
@@ -53,6 +55,8 @@ export function applyDeviceEvent(e: DeviceEvent) {
   }
   // ESP32 safe-zone screen: "I'm okay here".
   if (e.type === "zone_decline") useZone.getState().decline();
+  // The watch reported possible disorientation; src/disorientation decides.
+  if (e.type === "disoriented") handleDisorientation(e.source);
   // A walked step advances recognition during guided return (respecting
   // the safety gates); outside guidance it just moves the route marker.
   if (e.type === "landmark_step") {

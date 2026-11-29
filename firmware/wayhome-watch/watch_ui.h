@@ -19,4 +19,15 @@ void showRoute();
 void showSettings();
 void showSos();
 
+// Hooks for add-on modules (e.g. disorientation.cpp). Call them only from
+// loop() / a module's tick() — never from a Bluetooth callback or another
+// FreeRTOS task (LVGL is not thread-safe).
+// Start guide home: same as "Yes, go home" (asks the web, shows the route).
+void startGuideHome();
+// Show the existing "How are you feeling?" check-in (offline fallback; when
+// connected, let the web start it so both screens match).
+void showCheckIn();
+// True while the guide-home route or the "Not yet" screen is showing.
+bool isGuidingHome();
+
 }  // namespace ui

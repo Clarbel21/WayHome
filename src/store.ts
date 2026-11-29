@@ -339,6 +339,8 @@ interface State {
   settings: Settings;
   event: (event: Event, reason?: string, policeStation?: string) => void;
   dismissSosPolicePrompt: (alertId: string) => void;
+  /** Add one line to the caregiver's Updates (for add-on modules). */
+  notifyCaregiver: (title: string, urgent?: boolean) => void;
   acknowledgeEmergency: (id: string) => void;
   resetEmergency: (note?: string) => void;
   saveCompanionName: (name: string) => boolean;
@@ -987,6 +989,19 @@ export const useStore = create<State>()(
           ].slice(0, 100),
         }));
       },
+      notifyCaregiver: (title, urgent = false) =>
+        set((s) => ({
+          alerts: [
+            {
+              id: crypto.randomUUID(),
+              title,
+              time: Date.now(),
+              read: false,
+              urgent,
+            },
+            ...s.alerts,
+          ].slice(0, 100),
+        })),
       dismissSosPolicePrompt: (alertId) =>
         set((s) => ({
           alerts: s.alerts.map((alert) =>

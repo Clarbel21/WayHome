@@ -44,6 +44,8 @@ const CMD_LANDMARK_SEEN_NOW = 0x09; // watch → web: "I see it now"
 const CMD_KNOW_MY_WAY = 0x0a; // watch → web: "I know my way" (end guidance)
 const CMD_CALL_CONTACT = 0x0b; // watch → web, byte1: family contact index
 const CMD_ZONE_DECLINE = 0x0c; // watch → web: "I'm okay here" on the safe-zone screen
+// 0x0d–0x0f reserved for disorientation detection (src/disorientation/).
+const CMD_DISORIENTED = 0x0d; // watch → web, byte1: 0 button, 1 shake
 const ASSISTANCE_CHOICES = ["home", "family", "confused"] as const;
 
 // Built-in landmark photos compiled into the ESP32, in initialLandmarks order.
@@ -204,6 +206,11 @@ export function companionEvent(value: DataView): DeviceEvent | null {
       return { type: "know_my_way" };
     case CMD_ZONE_DECLINE:
       return { type: "zone_decline" };
+    case CMD_DISORIENTED:
+      return {
+        type: "disoriented",
+        source: value.byteLength >= 2 ? value.getUint8(1) : 0,
+      };
     case CMD_CALL_CONTACT: {
       if (value.byteLength < 2) return null;
       return { type: "call_contact", index: value.getUint8(1) };
