@@ -320,9 +320,15 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
     } else if (turn === "straight" || !previous) {
       spokenLine = t("voiceGuideStraight", { name: landmark.name });
     } else {
+      // Say the turn, then ask about the place in the photo so the words
+      // and the picture match: "Turn right at the garden. Do you see the bakery?"
       spokenLine = `${t(turn === "left" ? "turnLeftAt" : "turnRightAt", {
         name: previous.name,
-      })}.`;
+      })}. ${
+        /^home$/i.test(landmark.name)
+          ? t("voiceSeeHome")
+          : t("voiceSeeIt", { name: landmark.name })
+      }`;
     }
   }
   const wasGuiding = useRef(guiding);

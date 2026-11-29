@@ -56,8 +56,8 @@ test("Home speaks each route step, respects the Care tools mute, and cancels on 
   await clear();
   await start();
   const garden = "Do you see the Community garden? Go straight.";
-  const right = "Turn right at the Community garden.";
-  const left = "Turn left at the Neighborhood bakery.";
+  const right = "Turn right at the Community garden. Do you see the Neighborhood bakery?";
+  const left = "Turn left at the Neighborhood bakery. Do you see the Local library?";
   await expect.poll(read).toEqual(["cancel", garden]);
   await advance();
   await expect.poll(read).toEqual(["cancel", garden, "cancel", right]);
@@ -89,7 +89,7 @@ test("Home speaks each route step, respects the Care tools mute, and cancels on 
       "cancel",
       left,
       "cancel",
-      "Turn right at the Local library.",
+      "Turn right at the Local library. Do you see your home?",
       "cancel",
     ]);
 });

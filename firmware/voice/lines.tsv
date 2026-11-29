@@ -6,9 +6,9 @@ voice/talk-still-there	Are you still there?
 voice/talk-bye	Okay. I'm here if you need me.
 voice/go-home	Okay, let's go home.
 voice/guide-0	Do you see the community garden? Go straight.
-voice/guide-1	Turn right at the community garden.
-voice/guide-2	Turn left at the bakery.
-voice/guide-3	Turn right at the library. Home is just ahead.
+voice/guide-1	Turn right at the community garden. Do you see the bakery?
+voice/guide-2	Turn left at the bakery. Do you see the library?
+voice/guide-3	Turn right at the library. Do you see your home?
 voice/not-yet	That's okay. Your family is helping.
 voice/who-to-call	Who shall we call?
 voice/calling-jamie	Calling Jamie.
