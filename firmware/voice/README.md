@@ -38,3 +38,6 @@ Copy `out/wayhome` to the root of the SD card. To change a line, edit `lines.tsv
 | Check-in | checkin, thanks |
 | Watch taken off | put-me-on |
 | Game | which-game, game-right, game-gentle, well-done |
+| Safe zone step 1–4 | zone-1 … zone-4 |
+| Lost / off route | calm |
+| No signal | offline |

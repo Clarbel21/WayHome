@@ -6,7 +6,7 @@ import {
 import { type Attachment, type Observation, type WearInputs } from "./safety";
 import { useStore, navigable } from "../store";
 import { planRoute } from "../zone/route";
-import { useZone } from "../zone/store";
+import { useZone, activeLadderStep } from "../zone/store";
 
 /**
  * ESP32-S3 BLE adapter for the WayHome "Sprout" watch
@@ -43,6 +43,7 @@ const CMD_LANDMARK_MISSED = 0x08; // watch → web: "Not yet" (landmark not seen
 const CMD_LANDMARK_SEEN_NOW = 0x09; // watch → web: "I see it now"
 const CMD_KNOW_MY_WAY = 0x0a; // watch → web: "I know my way" (end guidance)
 const CMD_CALL_CONTACT = 0x0b; // watch → web, byte1: family contact index
+const CMD_ZONE_DECLINE = 0x0c; // watch → web: "I'm okay here" on the safe-zone screen
 const ASSISTANCE_CHOICES = ["home", "family", "confused"] as const;
 
 // Built-in landmark photos compiled into the ESP32, in initialLandmarks order.
@@ -55,7 +56,9 @@ export const WATCH_LANDMARK_COUNT = 4;
  * 0 home, 1 check-in question, 2 help options, 3 guided route, 4 emergency,
  * 5 acknowledged, 6 anything else (generic "check the app" screen),
  * 7 "Not yet" during guidance, 8 watch taken off,
- * 20 emergency after the caregiver's demo police call.
+ * 9–12 safe-zone ladder step 1–4, 13 calm "I'm here with you" (lost / off
+ * route, no missed landmark), 20 emergency after the caregiver's demo
+ * police call, 21 no signal (the demo's "Loses signal").
  */
 export function watchScreenCode(s: {
   mode: string;
@@ -65,7 +68,7 @@ export function watchScreenCode(s: {
   connected?: boolean;
   wearStatus?: string;
   familyRequest?: { status: string; missedAt?: number } | null;
-}): number {
+}, zoneStep = 0): number {
   if (
     s.mode === "EMERGENCY_SIMULATED" ||
     (s.incident && s.incident.stage !== "resolved")
@@ -75,14 +78,18 @@ export function watchScreenCode(s: {
       s.incident.demoPoliceCalledAt !== undefined
       ? 20
       : 4;
+  // Same order as the web watch: no signal, then taken off, then the ladder.
+  if (s.connected === false) return 21;
   if (s.mode === "CHECK_IN") {
     if (s.checkIn?.stage === "help_options") return 2;
     if (s.checkIn?.stage === "question") return 1;
   }
   if (s.connected && s.wearStatus === "not_worn") return 8;
+  if (s.mode === "NORMAL" && zoneStep >= 1 && zoneStep <= 4) return 8 + zoneStep;
   if (s.mode === "CHECK_IN") return 5;
   if (s.mode === "GUIDED_RETURN") return 3;
   if (s.mode === "REORIENTATION" && s.missedLandmark) return 7;
+  if (s.mode === "REORIENTATION") return 13;
   // Call lane C2: 17 ringing, 18 answered, 19 no answer (codes 9–16 are
   // reserved for the paused demo steps 10 and 11).
   if (s.mode === "CAREGIVER_HANDOVER" && s.familyRequest) {
@@ -195,6 +202,8 @@ export function companionEvent(value: DataView): DeviceEvent | null {
       return { type: "landmark_seen_now" };
     case CMD_KNOW_MY_WAY:
       return { type: "know_my_way" };
+    case CMD_ZONE_DECLINE:
+      return { type: "zone_decline" };
     case CMD_CALL_CONTACT: {
       if (value.byteLength < 2) return null;
       return { type: "call_contact", index: value.getUint8(1) };
@@ -372,7 +381,11 @@ export class BleDevice implements DeviceService {
     const watchState = this.chars.get(WATCH_STATE_UUID);
     if (!this.server || !watchState) return;
     const s = useStore.getState();
-    const code = watchScreenCode(s);
+    // Safe-zone ladder step, exactly as Wearable.tsx decides it.
+    const z = useZone.getState();
+    const zoneStep =
+      s.mode === "NORMAL" && z.guideStartM === null ? activeLadderStep(z) : 0;
+    const code = watchScreenCode(s, zoneStep);
     const position = Math.max(0, Math.min(6, Math.round(s.position)));
     // The web watch's photo is approved[guideIndex]; the physical watch only
     // carries the four built-in photos, so clamp custom-landmark indices.

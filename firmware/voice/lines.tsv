@@ -27,3 +27,9 @@ voice/well-done	Well done!
 calls/jamie	Hi, it's Jamie. Stay where you are. I'm on my way.
 calls/sam	Hi, it's Sam. I'm coming to get you.
 calls/mei	Hi, it's Mei. Don't worry, I'm coming.
+voice/zone-1	You're outside your safe area. Shall we go home?
+voice/zone-2	Still outside? Shall we go home?
+voice/zone-3	Shall we call your family?
+voice/zone-4	I told your family. Help is on the way.
+voice/calm	I'm here with you. Breathe slowly.
+voice/offline	No signal right now. I'm still here.

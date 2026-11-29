@@ -43,6 +43,15 @@ constexpr int32_t SCREEN_H = 502;
 
 lv_obj_t *scrHome = nullptr;
 lv_obj_t *scrTakenOff = nullptr;
+// Demo-moment parity: safe-zone ladder (9–12), calm (13), no signal (21).
+lv_obj_t *scrZone = nullptr;
+lv_obj_t *lblZoneStep = nullptr;
+lv_obj_t *lblZoneTitle = nullptr;
+lv_obj_t *lblZoneStatus = nullptr;
+lv_obj_t *btnZoneCall = nullptr;
+lv_obj_t *btnZoneHome = nullptr;
+lv_obj_t *scrCalm = nullptr;
+lv_obj_t *scrOffline = nullptr;
 lv_obj_t *scrRoute = nullptr;
 lv_obj_t *scrCall = nullptr;
 lv_obj_t *lblSosLine = nullptr;  // "Help is coming." / "Police are coming." (S2)
@@ -883,6 +892,116 @@ void build_route_screen() {
 }
 
 // "Not yet" screen (mirror code 7): calm line, "I see it now", Call family.
+lv_obj_t *add_wrapped(lv_obj_t *parent, const char *text, const lv_font_t *font,
+                      uint32_t color, int32_t y);
+
+// "Yes, go home" (safe zone, no signal): ask the web to start the walk.
+void zone_home_cb(lv_event_t *e) {
+  LV_UNUSED(e);
+  ble::publishCheckIn(0x06, 0);
+  refresh_landmark_widgets();
+  load_screen(scrRoute);
+}
+// "I'm okay here" on the safe-zone screen (web: zone decline, re-asks later).
+void zone_decline_cb(lv_event_t *e) {
+  LV_UNUSED(e);
+  ble::publishCheckIn(0x0C, 0);
+  load_screen(scrHome);
+}
+// "Call family" from the safe-zone / calm / no-signal screens.
+void zone_call_cb(lv_event_t *e) {
+  LV_UNUSED(e);
+  ble::publishCheckIn(0x04, 1);
+  if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
+  load_screen(scrCall);
+}
+
+// Safe-zone ladder, same as the web watch: step chip, one title, then
+// Yes, go home / I'm okay here (steps 1–2) or Call family first (3–4).
+void show_zone_step(uint8_t step) {
+  static char stepText[16];
+  snprintf(stepText, sizeof(stepText), "Step %u of 4", (unsigned)step);
+  bool family = step >= 3;
+  if (lblZoneStep != nullptr) lv_label_set_text(lblZoneStep, stepText);
+  if (lblZoneTitle != nullptr)
+    lv_label_set_text(lblZoneTitle, step == 1 ? "Go home?"
+                                    : step == 2 ? "Still outside?"
+                                    : step == 3 ? "Call family?"
+                                                : "I alerted family");
+  if (lblZoneStatus != nullptr) {
+    if (family) lv_obj_clear_flag(lblZoneStatus, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(lblZoneStatus, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (btnZoneCall != nullptr) {
+    if (family) lv_obj_clear_flag(btnZoneCall, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(btnZoneCall, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (btnZoneHome != nullptr) {
+    lv_obj_set_style_bg_color(btnZoneHome, lv_color_hex(family ? PALE : FOREST), 0);
+    lv_obj_t *l = lv_obj_get_child(btnZoneHome, 0);
+    if (l != nullptr) lv_obj_set_style_text_color(l, lv_color_hex(family ? FOREST : SURFACE), 0);
+  }
+  if (lv_screen_active() != scrZone) load_screen(scrZone);
+}
+
+void build_zone_screens() {
+  // Safe zone (codes 9–12).
+  scrZone = new_screen(CREAM);
+  lv_obj_clear_flag(scrZone, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t *pin = add_label(scrZone, LV_SYMBOL_GPS, &lv_font_montserrat_34, FOREST);
+  lv_obj_align(pin, LV_ALIGN_TOP_MID, 0, 34);
+  lblZoneStep = add_label(scrZone, "Step 1 of 4", &lv_font_montserrat_16, SAGE_TEXT);
+  lv_obj_align(lblZoneStep, LV_ALIGN_TOP_MID, 0, 82);
+  lblZoneTitle = add_label(scrZone, "Go home?", &lv_font_montserrat_34, INK);
+  lv_obj_align(lblZoneTitle, LV_ALIGN_TOP_MID, 0, 110);
+  lblZoneStatus = add_label(scrZone, "I alerted family - Demo", &lv_font_montserrat_16, MUTED);
+  lv_obj_align(lblZoneStatus, LV_ALIGN_TOP_MID, 0, 156);
+  btnZoneCall = add_button(scrZone, 35, 184, 340, 64, FOREST, 16);
+  lv_obj_t *callText = add_label(btnZoneCall, LV_SYMBOL_CALL "  Call family", &lv_font_montserrat_22, SURFACE);
+  lv_obj_center(callText);
+  lv_obj_add_event_cb(btnZoneCall, zone_call_cb, LV_EVENT_CLICKED, nullptr);
+  btnZoneHome = add_button(scrZone, 35, 258, 340, 64, FOREST, 16);
+  lv_obj_t *homeText = add_label(btnZoneHome, LV_SYMBOL_HOME "  Yes, go home", &lv_font_montserrat_22, SURFACE);
+  lv_obj_center(homeText);
+  lv_obj_add_event_cb(btnZoneHome, zone_home_cb, LV_EVENT_CLICKED, nullptr);
+  lv_obj_t *no = add_button(scrZone, 35, 332, 340, 56, CREAM, 16);
+  lv_obj_t *noText = add_label(no, "I'm okay here", &lv_font_montserrat_20, SAGE_TEXT);
+  lv_obj_center(noText);
+  lv_obj_add_event_cb(no, zone_decline_cb, LV_EVENT_CLICKED, nullptr);
+
+  // Calm (code 13): lost / off route, like the web's reorientation screen.
+  scrCalm = new_screen(CREAM);
+  lv_obj_clear_flag(scrCalm, LV_OBJ_FLAG_SCROLLABLE);
+  make_sprout_avatar(scrCalm, 182, 50);
+  add_wrapped(scrCalm, "I'm here with you.", &lv_font_montserrat_28, INK, 136);
+  add_wrapped(scrCalm, "Breathe slowly.", &lv_font_montserrat_20, SAGE_TEXT, 180);
+  lv_obj_t *calmCall = add_button(scrCalm, 35, 226, 340, 68, FOREST, 16);
+  lv_obj_t *calmCallText = add_label(calmCall, LV_SYMBOL_CALL "  Call family", &lv_font_montserrat_22, SURFACE);
+  lv_obj_center(calmCallText);
+  lv_obj_add_event_cb(calmCall, zone_call_cb, LV_EVENT_CLICKED, nullptr);
+  lv_obj_t *calmKnow = add_button(scrCalm, 35, 304, 340, 60, SURFACE, 16);
+  lv_obj_set_style_border_color(calmKnow, lv_color_hex(0xd5dccb), 0);
+  lv_obj_set_style_border_width(calmKnow, 2, 0);
+  lv_obj_t *calmKnowText = add_label(calmKnow, "I know my way", &lv_font_montserrat_20, FOREST);
+  lv_obj_center(calmKnowText);
+  lv_obj_add_event_cb(calmKnow, know_way_cb, LV_EVENT_CLICKED, nullptr);
+
+  // No signal (code 21): one calm line + the actions that still work.
+  scrOffline = new_screen(CREAM);
+  lv_obj_clear_flag(scrOffline, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t *wifi = add_label(scrOffline, LV_SYMBOL_WIFI, &lv_font_montserrat_42, MUTED);
+  lv_obj_align(wifi, LV_ALIGN_TOP_MID, 0, 60);
+  add_wrapped(scrOffline, "No signal right now", &lv_font_montserrat_28, INK, 130);
+  lv_obj_t *offHome = add_button(scrOffline, 35, 200, 340, 70, FOREST, 16);
+  lv_obj_t *offHomeText = add_label(offHome, LV_SYMBOL_HOME "  Go home", &lv_font_montserrat_22, SURFACE);
+  lv_obj_center(offHomeText);
+  lv_obj_add_event_cb(offHome, zone_home_cb, LV_EVENT_CLICKED, nullptr);
+  lv_obj_t *offCall = add_button(scrOffline, 35, 282, 340, 70, PALE, 16);
+  lv_obj_t *offCallText = add_label(offCall, LV_SYMBOL_CALL "  Call family", &lv_font_montserrat_22, FOREST);
+  lv_obj_center(offCallText);
+  lv_obj_add_event_cb(offCall, zone_call_cb, LV_EVENT_CLICKED, nullptr);
+}
+
 void build_missed_screen() {
   scrMissed = new_screen(CREAM);
   make_sprout_avatar(scrMissed, 182, 50);
@@ -1261,17 +1380,19 @@ bool init() {
   build_checkin_screens();
   build_mirror_screens();
   build_missed_screen();
+  build_zone_screens();
   build_home_screen();
 
   // SOS is always one hold away: every screen gets the SOS bar at the
   // bottom (home and the guide screen already have their own).
-  static SosParts sosBars[16];
+  static SosParts sosBars[20];
   lv_obj_t *withSos[] = {scrGamePick, scrCallPick, scrCall,     scrCallMissed, scrTalk,
                          scrMemories, scrSettings, scrCheckQ,     scrCheckH,
-                         scrMissed,   scrTakenOff, scrThanks,     scrMirror};
+                         scrMissed,   scrTakenOff, scrThanks,     scrMirror,
+                         scrZone,     scrCalm,     scrOffline};
   uint8_t n = 0;
   for (lv_obj_t *scr : withSos)
-    if (scr != nullptr && n < 16) make_sos(scr, 42, 446, 326, 46, &sosBars[n++], true);
+    if (scr != nullptr && n < 20) make_sos(scr, 42, 446, 326, 46, &sosBars[n++], true);
 
   lv_timer_create(sos_hold_timer_cb, 50, nullptr);
   lv_timer_create(clock_timer_cb, 1000, nullptr);
@@ -1329,6 +1450,12 @@ void sync() {
       else if (code == 7) audio::say("not-yet");
       else if (code == 8) audio::say("put-me-on");
       else if (code == 19) audio::say("no-answer");
+      else if (code >= 9 && code <= 12) {
+        static char z[8];
+        snprintf(z, sizeof(z), "zone-%u", (unsigned)(code - 8));
+        audio::say(z);
+      } else if (code == 13) audio::say("calm");
+      else if (code == 21) audio::say("offline");
     }
     switch (code) {
       case 0: load_screen(scrHome); break;
@@ -1345,6 +1472,14 @@ void sync() {
       case 5: load_screen(scrThanks); break;
       case 7: load_screen(scrMissed); break;
       case 8: load_screen(scrTakenOff); break;
+      case 9:
+      case 10:
+      case 11:
+      case 12:
+        show_zone_step(code - 8);
+        break;
+      case 13: load_screen(scrCalm); break;
+      case 21: load_screen(scrOffline); break;
       case 6: {
         // Family handover (and other web-only screens) arrive as code 6:
         // keep the wearer on Call / Talk / Game rather than a generic screen.
