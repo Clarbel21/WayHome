@@ -51,6 +51,9 @@ struct WatchState {
   volatile uint8_t remoteContact = 0;
   // From the web (byte0 bit 7): outside the safe zone right now.
   volatile bool outsideZone = false;
+  // Caregiver message (T4): "Sender|text" from the web; empty = none.
+  char messageText[64] = {0};
+  volatile bool messagePending = false;
   volatile bool watchStatePending = false;
   // Wearer first name from the web (watch_state payload, bytes 3+). The UI
   // greets "Hello, <name>." like the web watch home.

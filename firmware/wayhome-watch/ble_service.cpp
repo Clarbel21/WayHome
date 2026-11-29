@@ -17,6 +17,7 @@ const char *CHAR_WEAR_MOTION_UUID = "5a9c1f2e-4a05-4c31-9a48-d1b7f30e6c21";
 const char *CHAR_ATTACHMENT_UUID = "5a9c1f2e-4a06-4c31-9a48-d1b7f30e6c21";
 const char *CHAR_COMPANION_UUID = "5a9c1f2e-4a07-4c31-9a48-d1b7f30e6c21";
 const char *CHAR_WATCH_STATE_UUID = "5a9c1f2e-4a08-4c31-9a48-d1b7f30e6c21";
+const char *CHAR_MESSAGE_UUID = "5a9c1f2e-4a09-4c31-9a48-d1b7f30e6c21";
 
 namespace {
 
@@ -84,6 +85,20 @@ class CompanionCallbacks : public NimBLECharacteristicCallbacks {
       USBSerial.println("[BLE] web -> watch: show check-in");
       watch.checkInPending = true;
     }
+  }
+};
+
+// Caregiver message (T4): "Sender|text", empty = cleared. Copied here and
+// shown by the UI loop (never touch LVGL from this Bluetooth callback).
+class MessageCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic *chr, NimBLEConnInfo &connInfo) override {
+    NimBLEAttValue value = chr->getValue();
+    size_t n = value.size() < sizeof(watch.messageText) - 1 ? value.size()
+                                                            : sizeof(watch.messageText) - 1;
+    memcpy(watch.messageText, value.data(), n);
+    watch.messageText[n] = '\0';
+    USBSerial.printf("[BLE] web -> watch: message \"%s\"\n", watch.messageText);
+    watch.messagePending = true;
   }
 };
 
@@ -168,6 +183,9 @@ bool begin() {
   chrAttachment->setCallbacks(new AttachmentCallbacks());
   chrCompanion->setCallbacks(new CompanionCallbacks());
   chrWatchState->setCallbacks(new WatchStateCallbacks());
+  NimBLECharacteristic *chrMessage = service->createCharacteristic(
+      CHAR_MESSAGE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE);
+  chrMessage->setCallbacks(new MessageCallbacks());
 
   // Initial values (also served on read before the first notify).
   uint8_t battery = watch.batteryValid ? watch.batteryPercent : UINT8_MAX;

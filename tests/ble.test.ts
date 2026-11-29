@@ -476,3 +476,21 @@ test("notifyCaregiver adds one Updates line for add-on modules", () => {
     read: false,
   });
 });
+
+test("Welcome home mirrors as 14, and OK from the ESP32 (0x10) closes it", async () => {
+  const { useArrival } = await import("../src/components/arrival");
+  useStore.setState({ ...useStore.getInitialState(), connected: true });
+  expect(watchScreenCode(state(), 0, true)).toBe(14);
+  useArrival.getState().setArrived(true);
+  const ev = companionEvent(view([0x10, 1]));
+  expect(ev).toEqual({ type: "watch_ok", screen: "arrived" });
+  applyDeviceEvent(ev!);
+  expect(useArrival.getState().arrived).toBe(false);
+});
+
+test("OK on the ESP32 message screen (0x10 0) dismisses the caregiver message", async () => {
+  const { useMomoMessage } = await import("../src/components/momoMessage");
+  useMomoMessage.getState().send("I'm on my way");
+  applyDeviceEvent(companionEvent(view([0x10, 0]))!);
+  expect(useMomoMessage.getState().msg).toBeNull();
+});

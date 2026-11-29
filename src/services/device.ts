@@ -1,3 +1,5 @@
+import { useMomoMessage } from "../components/momoMessage";
+import { useArrival } from "../components/arrival";
 import { handleDisorientation } from "../disorientation";
 import { useZone } from "../zone/store";
 import { type WearInputs, type Attachment } from "./safety";
@@ -14,6 +16,7 @@ export type DeviceEvent =
   | { type: "go_home" }
   | { type: "zone_decline" }
   | { type: "disoriented"; source: number }
+  | { type: "watch_ok"; screen: "message" | "arrived" }
   | { type: "landmark_step"; step: number }
   | { type: "landmark_missed" }
   | { type: "landmark_seen_now" }
@@ -57,6 +60,11 @@ export function applyDeviceEvent(e: DeviceEvent) {
   if (e.type === "zone_decline") useZone.getState().decline();
   // The watch reported possible disorientation; src/disorientation decides.
   if (e.type === "disoriented") handleDisorientation(e.source);
+  // OK on the ESP32's message / Welcome home screen closes it on the web too.
+  if (e.type === "watch_ok") {
+    if (e.screen === "message") useMomoMessage.getState().dismiss();
+    else useArrival.getState().setArrived(false);
+  }
   // A walked step advances recognition during guided return (respecting
   // the safety gates); outside guidance it just moves the route marker.
   if (e.type === "landmark_step") {
