@@ -241,6 +241,8 @@ const en: Dict = {
   zoneNo: "I'm okay here",
   goStraight: "Go straight ahead",
   voiceGuideStraight: "Do you see the {name}? Go straight.",
+  voiceSeeIt: "Do you see the {name}?",
+  voiceSeeHome: "Do you see your home?",
   turnRight: "Turn right",
   turnLeft: "Turn left",
   walkToward: "Then about {m} m · simulated",
