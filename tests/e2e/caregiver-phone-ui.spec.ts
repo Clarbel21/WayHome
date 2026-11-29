@@ -333,5 +333,13 @@ test("every Today state keeps an 8px clear margin above the nav", async ({
     await sosMoment.click();
     await expect(phone(page).getByRole("timer")).toBeVisible();
     await expectClearNavMargin(page, `SOS countdown at ${label}`);
+    const actions = phone(page).locator(".cph-sos-actions");
+    expect(await actions.evaluate((row) => {
+      const bounds = row.getBoundingClientRect();
+      return Array.from(row.querySelectorAll("button")).every((button) => {
+        const rect = button.getBoundingClientRect();
+        return rect.left >= bounds.left - 0.5 && rect.right <= bounds.right + 0.5;
+      });
+    })).toBe(true);
   }
 });

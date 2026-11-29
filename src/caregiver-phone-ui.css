@@ -292,11 +292,17 @@
 }
 .care-phone.cpui .cph-sos-actions {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 6px;
 }
 .care-phone.cpui .cph-sos-actions .button:only-child {
   grid-column: 1 / -1;
+}
+.care-phone.cpui .cph-today .cph-emergency .cph-sos-actions .button {
+  min-width: 0;
+  padding: 4px 5px;
+  white-space: normal;
+  text-align: center;
 }
 .care-phone.cpui .cph-police-row {
   display: flex;
