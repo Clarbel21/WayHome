@@ -31,6 +31,7 @@ import {
   navigable,
   requestContact,
   nextContact,
+  callableFamily,
   type FamilyContact,
 } from "../store";
 import { useMediaURL } from "../memory/media";
@@ -1267,7 +1268,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
           role="group"
           aria-label={t("whoToCall")}
         >
-          {s.familyContacts.slice(0, 3).map((c) => (
+          {callableFamily(s).map((c) => (
             <button
               key={c.id}
               className="wos-call-face"

@@ -8,6 +8,7 @@ import {
 } from "../care/Tools";
 import { Landmarks } from "../care/Landmarks";
 import { FamilyMemories } from "../care/FamilyMemories";
+import { FirstTimeSetup, hasSeenSetup } from "../care/FirstTimeSetup";
 import {
   CaregiverMemoryLibrary,
   MemoryActivityHistory,
@@ -73,6 +74,7 @@ const PHONE_EXPERIENCE_MODES = [
 
 type PhoneView =
   | "more"
+  | "setup"
   | "today"
   | "updates"
   | "contacts"
@@ -90,7 +92,11 @@ export function CaregiverPhone() {
   const t = useT();
   useCare((s) => s.receipts.length);
   const talkLog = useTalkLog();
-  const [view, setView] = useState<PhoneView>("today");
+  // First run opens setup once; a cookie lets Care tools reopen it later.
+  const [view, setView] = useState<PhoneView>(() =>
+    hasSeenSetup() ? "today" : "setup",
+  );
+  const [setupReopened, setSetupReopened] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
   // The phone app is laid out once at its design size (a 274 px-wide
   // screen) and scaled like a screenshot to whatever size the stage gives
@@ -115,7 +121,8 @@ export function CaregiverPhone() {
   const guiding = s.mode === "GUIDED_RETURN";
   const missedStop = s.mode === "REORIENTATION" && !!s.missedLandmark;
   useEffect(() => {
-    if (zoneActive || guiding || missedStop) setView("today");
+    if (zoneActive || guiding || missedStop)
+      setView((current) => (current === "setup" ? current : "today"));
   }, [zoneActive, guiding, missedStop]);
   useEffect(() => {
     scrollArea.current?.scrollTo({ top: 0 });
@@ -168,6 +175,12 @@ export function CaregiverPhone() {
       label: "Settings",
       detail: "Personalize your companion",
       icon: Settings,
+    },
+    {
+      id: "setup",
+      label: "Setup & family",
+      detail: "Names, home and who to call",
+      icon: Check,
     },
   ] as const;
   const waiting = !!s.familyRequest && s.familyRequest.status !== "responded";
@@ -222,7 +235,15 @@ export function CaregiverPhone() {
               {unread && <span className="notification-dot" />}
             </button>
           </header>
-          {view === "more" ? (
+          {view === "setup" ? (
+            <FirstTimeSetup
+              reopened={setupReopened}
+              onFinish={() => {
+                setSetupReopened(false);
+                setView(setupReopened ? "more" : "today");
+              }}
+            />
+          ) : view === "more" ? (
             <section className="phone-tools cph-tools">
               <p className="phone-kicker">MADE FOR YOUR FAMILY</p>
               <h3>Your care tools</h3>
@@ -232,7 +253,13 @@ export function CaregiverPhone() {
               </p>
               <div className="phone-tool-list cph-tool-list">
                 {sections.map(({ id, label, detail, icon: Icon }) => (
-                  <button key={id} onClick={() => setView(id)}>
+                  <button
+                    key={id}
+                    onClick={() => {
+                      if (id === "setup") setSetupReopened(true);
+                      setView(id);
+                    }}
+                  >
                     <span className="tool-icon">
                       <Icon size={19} />
                     </span>
@@ -246,7 +273,10 @@ export function CaregiverPhone() {
               </div>
             </section>
           ) : null}
-          {view !== "today" && view !== "updates" && view !== "more" ? (
+          {view !== "today" &&
+          view !== "updates" &&
+          view !== "more" &&
+          view !== "setup" ? (
             <div className="phone-manager cph-manager">
               <header className="phone-manager-head cph-manager-head">
                 <button

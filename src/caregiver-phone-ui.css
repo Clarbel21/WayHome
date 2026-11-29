@@ -1533,3 +1533,234 @@
   color: #fff;
   font-weight: 700;
 }
+
+/* ==========================================================================
+   First-time setup (caregiver phone). One question per screen, five dots,
+   big Next / Skip buttons. Typing stays on the phone; the watch only reads
+   the saved names.
+   ========================================================================== */
+.care-phone.cpui .cph-setup {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  padding: 2px 0 4px;
+}
+.care-phone.cpui .cph-setup-head {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+.care-phone.cpui .cph-setup-kicker {
+  color: var(--cph-muted);
+  font-size: max(10px, calc(var(--pu) * 9.5));
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+.care-phone.cpui .cph-setup-head h3 {
+  margin: 0;
+  color: var(--cph-forest);
+  font-size: max(15px, calc(var(--pu) * 16));
+  line-height: 1.15;
+}
+.care-phone.cpui .cph-setup-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 1px 0 0;
+}
+.care-phone.cpui .cph-setup-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d5dfd0;
+}
+.care-phone.cpui .cph-setup-dots span.done {
+  background: #8fb197;
+}
+.care-phone.cpui .cph-setup-dots span.current {
+  width: 19px;
+  border-radius: 999px;
+  background: var(--cph-forest);
+}
+.care-phone.cpui .cph-setup-card {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 11px 12px;
+  border: 1px solid var(--cph-line);
+  border-radius: 18px;
+  background: var(--cph-surface);
+  text-align: center;
+}
+.care-phone.cpui .cph-setup-card > svg {
+  width: 22px;
+  height: 22px;
+  color: #5c8a66;
+}
+.care-phone.cpui .cph-setup-step {
+  margin: 0;
+  color: var(--cph-muted);
+  font-size: max(10px, calc(var(--pu) * 10));
+  font-weight: 700;
+}
+.care-phone.cpui .cph-setup-card h4 {
+  margin: 0;
+  color: var(--cph-ink);
+  font-size: max(14px, calc(var(--pu) * 16));
+  line-height: 1.2;
+}
+.care-phone.cpui .cph-setup-card p {
+  margin: 0;
+  color: var(--cph-muted);
+  font-size: max(11px, calc(var(--pu) * 11.5));
+  line-height: 1.3;
+}
+.care-phone.cpui .cph-setup-input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 1px;
+  padding: 8px 12px;
+  border: 1px solid var(--cph-line);
+  border-radius: 12px;
+  background: var(--cph-cream);
+  color: var(--cph-ink);
+  font: inherit;
+  font-size: max(13px, calc(var(--pu) * 14));
+  text-align: center;
+}
+.care-phone.cpui .cph-setup-input:focus-visible {
+  outline: 2px solid #5c8a66;
+  outline-offset: 1px;
+}
+.care-phone.cpui .cph-setup-family {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+.care-phone.cpui .cph-setup-person {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--cph-line);
+  border-radius: 12px;
+  background: var(--cph-cream);
+  color: var(--cph-ink);
+  text-align: left;
+}
+.care-phone.cpui .cph-setup-person.is-picked {
+  border-color: #7ca184;
+  background: var(--cph-sage-soft);
+}
+.care-phone.cpui .cph-setup-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+  color: var(--cph-forest-deep);
+  font-size: 13px;
+  font-weight: 800;
+}
+.care-phone.cpui .cph-setup-person-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.care-phone.cpui .cph-setup-person-text strong {
+  font-size: max(12px, calc(var(--pu) * 13));
+}
+.care-phone.cpui .cph-setup-person-text small {
+  color: var(--cph-muted);
+  font-size: max(10px, calc(var(--pu) * 10.5));
+}
+.care-phone.cpui .cph-setup-hint {
+  color: #8a4b34 !important;
+}
+.care-phone.cpui .cph-setup-home {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 9px;
+  border-radius: 11px;
+  background: var(--cph-sage-soft);
+  color: var(--cph-forest);
+  text-align: left;
+}
+.care-phone.cpui .cph-setup-home span {
+  display: grid;
+}
+.care-phone.cpui .cph-setup-home small {
+  color: var(--cph-muted);
+  font-size: 10px;
+}
+.care-phone.cpui .cph-setup-home strong {
+  font-size: max(12px, calc(var(--pu) * 13));
+}
+.care-phone.cpui .cph-setup-zone {
+  width: 100%;
+}
+.care-phone.cpui .cph-setup-zone .zone-map svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border-radius: 10px;
+}
+.care-phone.cpui .cph-setup-zone .zone-map-tag {
+  top: 4px;
+  left: 6px;
+  font-size: 10px;
+}
+.care-phone.cpui .cph-setup-zone .zone-radius {
+  padding-top: 5px;
+}
+.care-phone.cpui .cph-setup-done {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.care-phone.cpui .cph-setup-done-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--cph-sage);
+  color: var(--cph-forest);
+}
+.care-phone.cpui .cph-setup-actions {
+  display: grid;
+  gap: 5px;
+}
+.care-phone.cpui .cph-setup-next,
+.care-phone.cpui .cph-setup-skip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  font: inherit;
+  font-size: max(12px, calc(var(--pu) * 13));
+  font-weight: 750;
+}
+.care-phone.cpui .cph-setup-next {
+  border: 1px solid var(--cph-forest);
+  background: var(--cph-forest);
+  color: #fffefa;
+}
+.care-phone.cpui .cph-setup-next:disabled {
+  opacity: 0.5;
+}
+.care-phone.cpui .cph-setup-skip {
+  border: 1px solid var(--cph-line);
+  background: var(--cph-surface);
+  color: var(--cph-muted);
+}

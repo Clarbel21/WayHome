@@ -6,6 +6,9 @@ export default defineConfig({
   workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 4,
   use: {
     baseURL: "http://127.0.0.1:5173",
+    // Existing lanes assume a returning caregiver. The setup lane clears this
+    // cookie explicitly to exercise the first run.
+    storageState: "./tests/e2e/setup-seen.storage.json",
     headless: true,
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
     // Helper stabilization: consistent budgets for auto-waiting actions.

@@ -242,6 +242,8 @@ interface Settings {
   checkInTimeoutSeconds: number;
   checkInNotify: boolean;
   companionName: string;
+  /** Setup: family ids shown on the watch Call screen. Empty = all three. */
+  callFamilyIds: string[];
   wearer: string;
   caregiver: string;
   emergency: string;
@@ -340,6 +342,8 @@ interface State {
   acknowledgeEmergency: (id: string) => void;
   resetEmergency: (note?: string) => void;
   saveCompanionName: (name: string) => boolean;
+  /** Setup: choose which G4 people the wearer can call. */
+  saveCallFamily: (ids: string[]) => boolean;
   move: () => void;
   nextLandmark: (expectedId?: string) => void;
   /** The landmark the wearer said they couldn't see, so they can say "I see it now". */
@@ -430,6 +434,7 @@ export const useStore = create<State>()(
         checkInTimeoutSeconds: 30,
         checkInNotify: true,
         companionName: DEFAULT_COMPANION_NAME,
+        callFamilyIds: [],
         wearer: "Alex Chen",
         caregiver: "Jamie Chen",
         emergency: "Morgan Chen",
@@ -1308,6 +1313,13 @@ export const useStore = create<State>()(
         set((s) => ({ settings: { ...s.settings, companionName: name } }));
         return true;
       },
+      saveCallFamily: (ids) => {
+        const known = new Set(get().familyContacts.map((c) => c.id));
+        const chosen = [...new Set(ids)].filter((id) => known.has(id));
+        if (!chosen.length) return false;
+        set((s) => ({ settings: { ...s.settings, callFamilyIds: chosen } }));
+        return true;
+      },
       move: () =>
         set((s) =>
           !s.connected ||
@@ -1589,6 +1601,11 @@ export const useStore = create<State>()(
             companionName:
               validCompanionName(saved?.settings?.companionName ?? "") ??
               DEFAULT_COMPANION_NAME,
+            callFamilyIds: Array.isArray(saved?.settings?.callFamilyIds)
+              ? saved!.settings!.callFamilyIds.filter(
+                  (id): id is string => typeof id === "string",
+                )
+              : current.settings.callFamilyIds,
           },
         };
       },
@@ -1608,6 +1625,21 @@ export function requestContact(s: {
 }): FamilyContact | undefined {
   const id = s.familyRequest?.contactId;
   return id ? s.familyContacts.find((c) => c.id === id) : undefined;
+}
+
+/**
+ * Family faces shown on the watch Call screen. Caregiver setup can narrow the
+ * list; an empty or stale selection falls back to the built-in first three.
+ */
+export function callableFamily(s: {
+  familyContacts: FamilyContact[];
+  settings: { callFamilyIds?: string[] };
+}): FamilyContact[] {
+  const ids = s.settings.callFamilyIds ?? [];
+  const picked = ids
+    .map((id) => s.familyContacts.find((c) => c.id === id))
+    .filter((c): c is FamilyContact => !!c);
+  return (picked.length ? picked : s.familyContacts).slice(0, 3);
 }
 
 /** Call lane C2: how long the watch rings before "No answer". */
