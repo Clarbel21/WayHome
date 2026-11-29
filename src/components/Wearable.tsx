@@ -26,6 +26,7 @@ import { planRoute } from "../zone/route";
 import { useWatchUi } from "./watchUi";
 import { useTalkLog } from "./talkLog";
 import { useMomoMessage } from "./momoMessage";
+import { usePresenterSession } from "./presenterSession";
 import { MemoryGardenExperience } from "../memory/MemoryPlayer";
 import {
   useStore,
@@ -92,6 +93,7 @@ function CallFaceAvatar({ contact }: { contact: FamilyContact }) {
 // The wearer sees exactly one screen at a time, chosen from the safety mode.
 // Every action calls the existing store; this component holds no safety logic.
 export function Wearable({ compact = false }: { compact?: boolean }) {
+  const presenterView = usePresenterSession((s) => s.view);
   const s = useStore();
   const lang = useLang((l) => l.lang);
   const t = useT();
@@ -263,7 +265,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
   // The person being called: the face the wearer picked, else the caregiver.
   const caregiver = requestContact(s)?.name ?? s.settings.caregiver;
   const caregiverFirst = caregiver.split(" ")[0];
-  const experienceMode = s.settings.experienceMode;
+  const experienceMode = presenterView ? "normal" : s.settings.experienceMode;
   const experienceModeLabel =
     experienceMode === "focus"
       ? t("focusMode")
@@ -718,7 +720,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
     );
-  } else if (momoMsg) {
+  } else if (momoMsg && !presenterView) {
     // T4: the caregiver sent Momo a message. One big line with the
     // sender's face; OK returns home. Momo reads it aloud (the Care
     // tools voice toggle mutes her). SOS stays in the footer.
@@ -1189,7 +1191,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
     );
-  } else if (arrived) {
+  } else if (arrived && presenterView !== "call-picker") {
     screenKey = "arrived";
     screen = (
       <div className="wos-center wos-arrived">
@@ -1294,7 +1296,7 @@ export function Wearable({ compact = false }: { compact?: boolean }) {
         </button>
       </div>
     );
-  } else if (pickCall && s.mode === "NORMAL") {
+  } else if ((pickCall || presenterView === "call-picker") && s.mode === "NORMAL") {
     screenKey = "call-pick";
     screen = (
       <div className="wos-call-pick">

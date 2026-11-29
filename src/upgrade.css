@@ -1654,6 +1654,54 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+.demo-chip.presenter-start {
+  color: #fff;
+  background: #254538;
+  border-color: #254538;
+}
+.demo-chip.presenter-start:hover:not(:disabled) {
+  background: #305847;
+}
+.presenter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.presenter-controls [role="alert"] {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+}
+.presenter-caption {
+  margin: 4px 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #e5ecdf;
+  color: #243d31;
+  font-weight: 650;
+  text-align: center;
+}
+@media (min-width: 1200px) and (min-height: 640px) {
+  .shared-experience:not(.large-text) .companion-main.presenting {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .shared-experience:not(.large-text) .presenting .presenter-caption {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .shared-experience:not(.large-text) .companion-main.presenting > .shared-devices,
+  .shared-experience:not(.large-text) .companion-main.presenting > .stage-toolbar {
+    grid-row: 3;
+  }
+  .shared-experience:not(.large-text) .companion-main.presenting > .shared-devices {
+    --phone-h: min(800px, calc(100dvh - 236px));
+  }
+  .shared-experience:not(.large-text) .presenting .presenter-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
 .demo-chip:focus-visible,
 .lang-switch button:focus-visible {
   outline: 3px solid var(--wh-focus);

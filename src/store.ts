@@ -350,7 +350,7 @@ interface State {
   missedLandmark: { id: string; index: number; position: number } | null;
   seeItNow: () => void;
   resetRoute: () => void;
-  reset: () => void;
+  reset: (options?: { preserveContent: true }) => void;
   read: (id?: string) => void;
   saveLandmark: (landmark: Landmark) => void;
   deleteLandmark: (id: string) => void;
@@ -1375,7 +1375,7 @@ export const useStore = create<State>()(
           return;
         set({ position: 0, guideIndex: 0 });
       },
-      reset: () => {
+      reset: (options) => {
         const s = get();
         if (
           s.mode === "EMERGENCY_SIMULATED" ||
@@ -1384,6 +1384,9 @@ export const useStore = create<State>()(
           return;
         set({
           ...defaults(),
+          ...(options?.preserveContent
+            ? { familyContacts: s.familyContacts, gameEdits: s.gameEdits }
+            : {}),
           attachment: s.attachment,
           wearInputs: wearPreset(s.attachment, "likely_worn"),
           ...(s.queuedCheckIn !== null

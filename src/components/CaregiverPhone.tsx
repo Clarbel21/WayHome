@@ -9,6 +9,7 @@ import {
 import { Landmarks } from "../care/Landmarks";
 import { FamilyMemories } from "../care/FamilyMemories";
 import { FirstTimeSetup, hasSeenSetup } from "../care/FirstTimeSetup";
+import { usePresenterSession } from "./presenterSession";
 import {
   CaregiverMemoryLibrary,
   MemoryActivityHistory,
@@ -108,9 +109,11 @@ export function CaregiverPhone() {
     window.setTimeout(() => setMsgSent(false), 2000);
   };
   // First run opens setup once; a cookie lets Care tools reopen it later.
-  const [view, setView] = useState<PhoneView>(() =>
+  const presenting = usePresenterSession((s) => s.view !== null);
+  const [selectedView, setView] = useState<PhoneView>(() =>
     hasSeenSetup() ? "today" : "setup",
   );
+  const view = presenting ? "today" : selectedView;
   const [setupReopened, setSetupReopened] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
   // The phone app is laid out once at its design size (a 274 px-wide
@@ -753,7 +756,8 @@ function PhoneToday() {
   // are calm outcomes, not open concerns. Both are derived from store state,
   // so the phone follows the same flow on every device.
   const arrivedHome = s.mode === "NORMAL" && s.position === 6;
-  const familyRequestDone = s.familyRequest?.status === "responded";
+  const familyRequestDone =
+    !isEmergency && s.familyRequest?.status === "responded";
   const quiet =
     (s.mode === "NORMAL" || familyRequestDone) &&
     !findings.length &&
