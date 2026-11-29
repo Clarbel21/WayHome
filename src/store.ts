@@ -1068,9 +1068,9 @@ export const useStore = create<State>()(
       acknowledgeEmergency: (id) =>
         set((s) => {
           const current = s.alerts.find((alert) => alert.id === id)?.emergency;
-          if (!current || current.resolvedAt || current.acknowledgedAt !== undefined) return s;
+          if (!current || current.acknowledgedAt !== undefined) return s;
           return {
-            ...(current.incidentId === s.incident?.id
+            ...(!current.resolvedAt && current.incidentId === s.incident?.id
               ? { incident: recordSosResponse(s.incident) }
               : {}),
             alerts: s.alerts.map((a) =>
