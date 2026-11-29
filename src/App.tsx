@@ -69,6 +69,7 @@ import { EmergencyAssistance } from "./components/EmergencyAssistance";
 import { CompanionPersonalization } from "./components/CompanionPersonalization";
 import { Sprout } from "./components/Sprout";
 import { DemoStage, LangSwitch } from "./components/DemoStage";
+import { storyCaptions, usePresenterSession } from "./components/presenterSession";
 import { DeviceConnect } from "./components/DeviceConnect";
 import { useT } from "./i18n";
 import { ZoneRuntime } from "./zone/ZoneRuntime";
@@ -718,7 +719,7 @@ function SettingsPage() {
           <button
             className="button light"
             disabled={s.mode === "EMERGENCY_SIMULATED"}
-            onClick={s.reset}
+            onClick={() => s.reset()}
           >
             <RotateCcw size={16} />
             Reset simulation
@@ -801,7 +802,7 @@ function DemoControls() {
           <button
             className="button light reset-button"
             disabled={s.mode === "EMERGENCY_SIMULATED"}
-            onClick={s.reset}
+            onClick={() => s.reset()}
           >
             <RotateCcw size={16} />
             Reset Demo
@@ -850,9 +851,12 @@ function Companion() {
   const navigate = useNavigate();
   const s = useStore();
   const t = useT();
-  const [deviceView, setDeviceView] = useState<
+  const story = usePresenterSession((s) => s.view);
+  const presenting = story !== null;
+  const [selectedDeviceView, setDeviceView] = useState<
     "together" | "watch" | "caregiver"
   >("together");
+  const deviceView = presenting ? "together" : selectedDeviceView;
   return (
     <div
       className={`companion-page shared-experience ${s.settings.largeText ? "large-text" : ""} ${s.settings.reducedMotion ? "reduce-motion" : ""}`}
@@ -873,7 +877,7 @@ function Companion() {
           </Link>
         </div>
       </header>
-      <main className="companion-main viewport-stage">
+      <main className={`companion-main viewport-stage${presenting ? " presenting" : ""}`}>
         <div className="stage-heading">
           <div className="eyebrow">A FAMILIAR FRIEND, ALWAYS NEAR</div>
           <h1>
@@ -896,6 +900,7 @@ function Companion() {
             <button
               type="button"
               aria-pressed={deviceView === "watch"}
+              disabled={presenting}
               onClick={() => setDeviceView("watch")}
             >
               <Watch size={15} /> {t("viewWatch")}
@@ -903,6 +908,7 @@ function Companion() {
             <button
               type="button"
               aria-pressed={deviceView === "caregiver"}
+              disabled={presenting}
               onClick={() => setDeviceView("caregiver")}
             >
               <Phone size={15} /> {t("viewCaregiver")}
@@ -913,6 +919,9 @@ function Companion() {
           </nav>
           <DeviceConnect />
         </div>
+        {story && (
+          <p className="presenter-caption" role="status">{storyCaptions[story]}</p>
+        )}
         <div className={`shared-devices view-${deviceView}`}>
           {deviceView !== "watch" && (
             <section
@@ -939,7 +948,7 @@ function Companion() {
                 </h2>
                 <p>{s.settings.wearer}'s interface</p>
               </div>
-              <Wearable />
+              <Wearable key={presenting ? "story" : "normal"} />
               <button
                 type="button"
                 className="button explore-memories"
@@ -970,7 +979,7 @@ function Companion() {
           )}
         </div>
         <div className="stage-toolbar">
-          <DemoStage />
+          <DemoStage presenter />
           <div className="companion-foot">
             <ShieldCheck size={15} /> Educational simulation · no real emergency
             calls · {buildLabel}

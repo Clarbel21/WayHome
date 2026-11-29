@@ -18,6 +18,8 @@ import {
 import { navigable, useStore } from "../store";
 import { useLang, type Lang } from "../i18n";
 import { useZone } from "../zone/store";
+import { PresenterStory } from "./PresenterStory";
+import { usePresenterSession } from "./presenterSession";
 
 type Moment = {
   id: string;
@@ -32,12 +34,13 @@ type Moment = {
 
 // One-click presenter moments. Each calls an existing store action, so every
 // guard (SOS precedence, blocked reset, wear inference) still applies.
-export function DemoStage() {
+export function DemoStage({ presenter = false }: { presenter?: boolean } = {}) {
   const s = useStore();
   const lang = useLang((l) => l.lang);
   const [last, setLast] = useState<Moment | null>(null);
   const sos = s.mode === "EMERGENCY_SIMULATED";
   const zone = useZone();
+  const presenting = usePresenterSession((s) => presenter && s.view !== null);
   const incidentOpen = sos || (!!s.incident && s.incident.stage !== "resolved");
   // Guidance moments begin from a clean scenario so leftover readings from earlier
   // moments (route deviation, removal, weak GPS, open family request...) can't block
@@ -211,66 +214,75 @@ export function DemoStage() {
         role="toolbar"
         aria-label="Demo moments"
       >
-        <span className="demo-stage-label">
-          {lang === "id" ? "Coba momen" : "Try a moment"}
-        </span>
-        {moments.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            className={`demo-chip ${m.tone ?? ""} ${m.id.startsWith("zone") ? "zone" : ""} ${last?.id === m.id ? "active" : ""}`}
-            disabled={
-              (sos && !m.allowedInSos) ||
-              (m.needsCalm && incidentOpen) ||
-              (m.id === "zone-ffwd" && !zone.active)
-            }
-            title={
-              m.needsCalm && incidentOpen
-                ? "Resolve and verify the SOS first (Help received on the watch)"
-                : undefined
-            }
-            onClick={() => {
-              m.run();
-              setLast(m);
-            }}
-          >
-            <m.icon size={15} aria-hidden="true" />
-            {m.label[lang]}
-          </button>
-        ))}
-        <button
-          type="button"
-          className="demo-chip reset"
-          disabled={sos || (!!s.incident && s.incident.stage !== "resolved")}
-          title={
-            sos
-              ? "Resolve and verify the SOS in Emergency Assistance first"
-              : undefined
-          }
-          onClick={() => {
-            s.reset();
-            setLast(null);
-          }}
-        >
-          <RotateCcw size={15} aria-hidden="true" />
-          {lang === "id" ? "Atur ulang" : "Reset demo"}
-        </button>
+        {presenter && <PresenterStory onStart={() => setLast(null)} />}
+        {!presenting && (
+          <>
+            <span className="demo-stage-label">
+              {lang === "id" ? "Coba momen" : "Try a moment"}
+            </span>
+            {moments.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`demo-chip ${m.tone ?? ""} ${m.id.startsWith("zone") ? "zone" : ""} ${last?.id === m.id ? "active" : ""}`}
+                disabled={
+                  (sos && !m.allowedInSos) ||
+                  (m.needsCalm && incidentOpen) ||
+                  (m.id === "zone-ffwd" && !zone.active)
+                }
+                title={
+                  m.needsCalm && incidentOpen
+                    ? "Resolve and verify the SOS first (Help received on the watch)"
+                    : undefined
+                }
+                onClick={() => {
+                  m.run();
+                  setLast(m);
+                }}
+              >
+                <m.icon size={15} aria-hidden="true" />
+                {m.label[lang]}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="demo-chip reset"
+              disabled={
+                sos || (!!s.incident && s.incident.stage !== "resolved")
+              }
+              title={
+                sos
+                  ? "Resolve and verify the SOS in Emergency Assistance first"
+                  : undefined
+              }
+              onClick={() => {
+                s.reset();
+                setLast(null);
+              }}
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              {lang === "id" ? "Atur ulang" : "Reset demo"}
+            </button>
+          </>
+        )}
       </div>
-      <p className="demo-stage-caption" aria-live="polite">
-        {last
-          ? last.watch[lang]
-          : incidentOpen && !sos
-            ? lang === "id"
-              ? "SOS sebelumnya belum diverifikasi. Selesaikan di Bantuan Darurat sebelum memulai perjalanan pulang."
-              : "An earlier SOS still needs verification. Finish it in Emergency Assistance before starting a walk home."
-            : sos
+      {!presenting && (
+        <p className="demo-stage-caption" aria-live="polite">
+          {last
+            ? last.watch[lang]
+            : incidentOpen && !sos
               ? lang === "id"
-                ? "SOS aktif. Konfirmasi di ponsel, lalu selesaikan di jam setelah bantuan tiba."
-                : "SOS is active. Acknowledge on the phone, then resolve on the watch once help has arrived."
-              : lang === "id"
-                ? "Klik satu momen dan lihat jam serta ponsel bereaksi bersama."
-                : "Click a moment and watch both devices respond together."}
-      </p>
+                ? "SOS sebelumnya belum diverifikasi. Selesaikan di Bantuan Darurat sebelum memulai perjalanan pulang."
+                : "An earlier SOS still needs verification. Finish it in Emergency Assistance before starting a walk home."
+              : sos
+                ? lang === "id"
+                  ? "SOS aktif. Konfirmasi di ponsel, lalu selesaikan di jam setelah bantuan tiba."
+                  : "SOS is active. Acknowledge on the phone, then resolve on the watch once help has arrived."
+                : lang === "id"
+                  ? "Klik satu momen dan lihat jam serta ponsel bereaksi bersama."
+                  : "Click a moment and watch both devices respond together."}
+        </p>
+      )}
     </div>
   );
 }

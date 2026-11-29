@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { navigable, resetListeners, useStore } from "../store";
+import { usePresenterSession } from "../components/presenterSession";
 import {
   PROMPT_SECONDS,
   REASK_AFTER_SILENCE_S,
@@ -182,7 +183,10 @@ export function ZoneRuntime() {
       }
 
       // Escalation ladder runs in simulated minutes; paused while guiding or in SOS.
-      if ((patch.active ?? z.active) && !sos && !guiding && z.active) {
+      if (
+        (patch.active ?? z.active) && !sos && !guiding && z.active &&
+        usePresenterSession.getState().view === null
+      ) {
         let vmin = z.vmin + (TICK_MS / 1000) * SIM_MIN_PER_SECOND;
         // Silence on the watch: record it and re-ask shortly.
         const promptVisible =
