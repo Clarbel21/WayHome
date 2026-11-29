@@ -137,6 +137,7 @@ export function scenarioMode(s: SafetySignals) {
 export interface Incident {
   deviceReviewPending?: boolean;
   demoPoliceCalledAt?: number;
+  sosSafety?: { deadline: number; holds: number; caregiverResponded?: true };
   id: string;
   revision: number;
   stage: "active" | "awaiting_verification" | "resolved";

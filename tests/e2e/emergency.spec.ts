@@ -59,7 +59,7 @@ test("Buddy persists across modes; police confirmation, acknowledgment and reset
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
-    page.getByRole("button", { name: "Confirm simulation" }),
+    page.getByRole("button", { name: "Call police", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
@@ -68,7 +68,7 @@ test("Buddy persists across modes; police confirmation, acknowledgment and reset
   await page
     .getByLabel("Alert reason")
     .fill("Alex needs help at the sample garden.");
-  await page.getByRole("button", { name: "Confirm simulation" }).click();
+  await page.getByRole("button", { name: "Call police", exact: true }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(
     page
@@ -79,7 +79,7 @@ test("Buddy persists across modes; police confirmation, acknowledgment and reset
     page.getByText("Simulated police notification", { exact: true }),
   ).toBeVisible();
   await expect(
-    companion.getByText("Help is coming. · Demo"),
+    companion.getByText("Police are coming · Demo"),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Acknowledge emergency event" })

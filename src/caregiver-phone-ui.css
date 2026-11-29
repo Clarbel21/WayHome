@@ -286,6 +286,15 @@
   font-size: max(11px, calc(var(--pu) * 12));
   line-height: 1.4;
 }
+.care-phone.cpui .cph-sos-countdown {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.care-phone.cpui .cph-sos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .care-phone.cpui .cph-police-row {
   display: flex;
   align-items: center;

@@ -54,6 +54,7 @@ import {
   simulatedLocation,
   navigable,
   requestContact,
+  sosPoliceDeadline,
 } from "../store";
 import { useLang, useT, timeAgo } from "../i18n";
 import { RADIUS_MAX, RADIUS_MIN, activeLadderStep, useZone } from "../zone/store";
@@ -65,6 +66,22 @@ import { CheckInHistory, FamilyResponse } from "./CheckInSupport";
 import { bleDevice } from "../services/ble";
 import { nearestDemoPoliceStation } from "../zone/demoPolice";
 import { simulatePoliceNotification } from "./EmergencyAssistance";
+
+function SosPoliceCountdown({ deadline }: { deadline: number }) {
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    setClock(Date.now());
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+  const seconds = Math.max(0, Math.ceil((deadline - clock) / 1000));
+  const remaining = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return (
+    <p className="cph-hero-sub cph-sos-countdown" role="timer">
+      Police in {remaining} unless you respond · Demo
+    </p>
+  );
+}
 
 // Codex's shared list (src/experienceModes.ts, PR #8) is not on main yet.
 // Keep this single local copy of the agreed emoji + names; Codex will swap it
@@ -778,6 +795,9 @@ function PhoneToday() {
   };
   const ack = emergency?.emergency?.acknowledgedAt;
   const policeStation = emergency?.emergency?.policeStation;
+  const policeDeadline = sosPoliceDeadline(s.incident);
+  const canMarkFalseAlarm = emergency &&
+    (emergency.emergency?.kind === "sos" || !!s.incident?.sosSafety);
   const offerPolice =
     isEmergency &&
     s.incident?.stage === "active" &&
@@ -922,6 +942,7 @@ function PhoneToday() {
             </small>
           </p>
           <p className="cph-hero-sub">{t("sosPoliceDemo")}</p>
+          {policeDeadline !== null && <SosPoliceCountdown deadline={policeDeadline} />}
           <div className="cph-police-actions">
             <button
               type="button"
@@ -1071,13 +1092,21 @@ function PhoneToday() {
               <span>{t("tlResolved")}</span>
             </li>
           </ol>
-          {emergency && !ack && (
-            <button
-              className="button"
-              onClick={() => s.acknowledgeEmergency(emergency.id)}
-            >
-              {t("ackSos")}
-            </button>
+          {emergency && (!ack || canMarkFalseAlarm) && (
+            <div className="cph-sos-actions">
+              {!ack && (
+                <button type="button" className="button"
+                  onClick={() => s.acknowledgeEmergency(emergency.id)}>
+                  {t("ackSos")}
+                </button>
+              )}
+              {canMarkFalseAlarm && (
+                <button type="button" className="button light"
+                  onClick={() => s.falseAlarm(emergency.id)}>
+                  False alarm
+                </button>
+              )}
+            </div>
           )}
           {ack && <p>{t("sosAckRecorded")}</p>}
           <Link className="button light" to="/caregiver/emergency">

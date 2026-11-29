@@ -8,16 +8,17 @@ import { ResolveSOSButton } from "./ResolveSOSButton";
 import { WearableConfiguration } from "./WearableConfiguration";
 import { SafetyScenarios } from "./SafetyScenarios";
 import { Wearable } from "./Wearable";
+import { nearestDemoPoliceStation } from "../zone/demoPolice";
 
 export function simulatePoliceNotification(
   reason: string,
   fromSos?: { alertId: string; station: string },
 ) {
   const state = useStore.getState();
+  const latest = state.alerts.find(
+    (alert) => alert.emergency && !alert.emergency.resolvedAt,
+  );
   if (fromSos) {
-    const latest = state.alerts.find(
-      (alert) => alert.emergency && !alert.emergency.resolvedAt,
-    );
     if (
       state.incident?.stage !== "active" ||
       latest?.id !== fromSos.alertId ||
@@ -26,7 +27,10 @@ export function simulatePoliceNotification(
     )
       return;
   }
-  state.event("POLICE", reason, fromSos?.station);
+  const sosStation = latest?.emergency?.kind === "sos"
+    ? nearestDemoPoliceStation(latest.emergency.routePosition ?? state.position).name
+    : undefined;
+  state.event("POLICE", reason, fromSos?.station ?? sosStation);
 }
 
 export function EmergencyAssistance() {
@@ -48,6 +52,7 @@ export function EmergencyAssistance() {
     "Wearer may need additional assistance during this demonstration.",
   );
   const latest = s.alerts.find((a) => a.emergency);
+  const callingFromSos = latest?.emergency?.kind === "sos" && !latest.emergency.resolvedAt;
   function close() {
     dialog.current?.close();
     trigger.current?.focus();
@@ -202,7 +207,9 @@ export function EmergencyAssistance() {
                 </dl>
                 {latest.emergency.resolvedAt && (
                   <p>
-                    Incident resolution verified by{" "}
+                    {latest.emergency.falseAlarm
+                      ? "False alarm marked by "
+                      : "Incident resolution verified by "}
                     {latest.emergency.resolvedBy} ·{" "}
                     {new Date(latest.emergency.resolvedAt).toLocaleString()}.
                     This records caregiver review, not guaranteed safety.
@@ -286,7 +293,7 @@ export function EmergencyAssistance() {
               Cancel
             </button>
             <button className="button" type="submit" disabled={!reason.trim()}>
-              Confirm simulation
+              {callingFromSos ? "Call police" : "Confirm simulation"}
             </button>
           </div>
         </form>
