@@ -2,6 +2,7 @@ import { StrictMode, Component } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { installActivityLogger } from "./activity";
 import "./styles.css";
 import "./stage.css";
 import "./upgrade.css";
@@ -30,6 +31,7 @@ class ErrorBoundary extends Component<
     );
   }
 }
+installActivityLogger();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
