@@ -173,6 +173,21 @@ void trigger_sos() {
   load_screen(scrSos);
 }
 
+// Screens the watch opens before the web confirms (Go home, Call). If the
+// web refuses — e.g. "Loses signal": guidance can't start — it never sends
+// that screen, so after a short wait the watch goes back to whatever the web
+// last showed instead of sitting on a screen with nothing behind it.
+constexpr uint32_t CONFIRM_WAIT_MS = 2500;
+uint32_t confirmDeadline = 0;
+uint8_t confirmCode = 0;
+
+void load_pending(lv_obj_t *scr, uint8_t expectCode) {
+  confirmCode = expectCode;
+  confirmDeadline = lv_tick_get() + CONFIRM_WAIT_MS;
+  if (confirmDeadline == 0) confirmDeadline = 1;
+  load_screen(scr);
+}
+
 // --- Home screen pieces (mirroring .wos-home in upgrade.css) ---
 
 // Show the same landmark photo as the web watch for the current stop. Every
@@ -310,7 +325,7 @@ void tile_cb(lv_event_t *e) {
       // safety gates); the watch opens the route screen right away.
       ble::publishCheckIn(0x06, 0);
       refresh_landmark_widgets();
-      load_screen(scrRoute);
+      load_pending(scrRoute, 3);
       break;
     case 1:
       // Call → pick a face first, like the web watch (lane C1).
@@ -356,7 +371,7 @@ void route_call_cb(lv_event_t *e) {
   ble::publishCheckIn(0x04, 1);  // same as the home Call tile
   if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
   audio::ringStart();  // ring now; the web confirms with code 17
-  load_screen(scrCall);
+  load_pending(scrCall, 17);
 }
 
 void not_yet_cb(lv_event_t *e) {
@@ -367,7 +382,7 @@ void not_yet_cb(lv_event_t *e) {
 void seen_now_cb(lv_event_t *e) {
   LV_UNUSED(e);
   ble::publishCheckIn(0x09, 0);  // web resumes the walk → code 3
-  load_screen(scrRoute);
+  load_pending(scrRoute, 3);
 }
 
 void missed_call_cb(lv_event_t *e);
@@ -406,7 +421,7 @@ void checkin_assist_cb(lv_event_t *e) {
   if (which == 1) {
     if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
     audio::ringStart();  // ring now; the web confirms with code 17
-    load_screen(scrCall);
+    load_pending(scrCall, 17);
   } else {
     load_screen(scrHome);
   }
@@ -417,7 +432,7 @@ void missed_call_cb(lv_event_t *e) {
   ble::publishCheckIn(0x04, 1);
   if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
   audio::ringStart();  // ring now; the web confirms with code 17
-  load_screen(scrCall);
+  load_pending(scrCall, 17);
 }
 
 // Talk is like a call with Momo. She opens with one question, the same as
@@ -495,7 +510,7 @@ void talk_answer_cb(lv_event_t *e) {
     // Same as the Home tile: ask the web to start guided return.
     ble::publishCheckIn(0x06, 0);
     refresh_landmark_widgets();
-    load_screen(scrRoute);
+    load_pending(scrRoute, 3);
     return;
   }
   if (!talkOutside && !yes) {
@@ -900,7 +915,7 @@ void zone_home_cb(lv_event_t *e) {
   LV_UNUSED(e);
   ble::publishCheckIn(0x06, 0);
   refresh_landmark_widgets();
-  load_screen(scrRoute);
+  load_pending(scrRoute, 3);
 }
 // "I'm okay here" on the safe-zone screen (web: zone decline, re-asks later).
 void zone_decline_cb(lv_event_t *e) {
@@ -913,7 +928,7 @@ void zone_call_cb(lv_event_t *e) {
   LV_UNUSED(e);
   ble::publishCheckIn(0x04, 1);
   if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
-  load_screen(scrCall);
+  load_pending(scrCall, 17);
 }
 
 // Safe-zone ladder, same as the web watch: step chip, one title, then
@@ -1058,7 +1073,7 @@ void call_pick_cb(lv_event_t *e) {
   if (lblCallTitle != nullptr) lv_label_set_text(lblCallTitle, title);
   if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
   audio::ringStart();  // ring now; the web confirms with code 17
-  load_screen(scrCall);
+  load_pending(scrCall, 17);
 }
 
 // Back from a call screen: end the request on the web too (0x0A → backToHome).
@@ -1409,9 +1424,25 @@ void sync() {
   // Screen mirror from the web app: the AMOLED follows the web watch, and
   // its route position is the gate-checked source of truth while guidance
   // runs. Codes mirror src/services/ble.ts watchScreenCode().
+  // The web didn't confirm a screen the watch opened locally: show the
+  // web's current screen again (no new data needed, just re-apply it).
+  if (confirmDeadline != 0 && (int32_t)(lv_tick_get() - confirmDeadline) >= 0) {
+    confirmDeadline = 0;
+    bool confirmed = confirmCode == 17 ? (watch.remoteScreen >= 17 && watch.remoteScreen <= 19)
+                                       : watch.remoteScreen == confirmCode;
+    if (!confirmed && watch.bleConnected) {
+      USBSerial.printf("[UI] web did not confirm (screen %u) - back to %u\n",
+                       (unsigned)confirmCode, (unsigned)watch.remoteScreen);
+      watch.watchStatePending = true;
+    }
+  }
   if (watch.watchStatePending) {
     watch.watchStatePending = false;
     uint8_t code = watch.remoteScreen;
+    // A confirming screen arrived: stop waiting.
+    if (confirmDeadline != 0 &&
+        (confirmCode == 17 ? (code >= 17 && code <= 19) : code == confirmCode))
+      confirmDeadline = 0;
     uint8_t pos = watch.remotePosition;
     if (pos != watch.gpsProgress) {
       watch.gpsProgress = pos;
@@ -1579,7 +1610,7 @@ void showSos() { load_screen(scrSos); }
 void startGuideHome() {
   ble::publishCheckIn(0x06, 0);
   refresh_landmark_widgets();
-  load_screen(scrRoute);
+  load_pending(scrRoute, 3);
 }
 
 void showCheckIn() {
