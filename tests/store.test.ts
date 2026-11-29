@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { transition, useStore, initialLandmarks } from "../src/store";
+import {
+  transition,
+  useStore,
+  initialLandmarks,
+  callableFamily,
+} from "../src/store";
 beforeEach(() => {
   useStore.setState(useStore.getInitialState());
   useStore.setState({ landmarks: initialLandmarks });
@@ -203,6 +208,36 @@ describe("emergency priority and personalization", () => {
     expect(restored.settings.voice).toBe(true);
     expect(restored.settings.experienceMode).toBe("normal");
     expect(restored.mode).toBe("CHECK_IN");
+  });
+});
+
+describe("first-time setup family selection", () => {
+  it("narrows the watch Call faces and falls back safely", () => {
+    const s = useStore.getState();
+    expect(callableFamily(s).map((c) => c.name)).toEqual([
+      "Jamie",
+      "Sam",
+      "Mei",
+    ]);
+    expect(s.saveCallFamily(["mei", "jamie", "missing", "mei"])).toBe(true);
+    expect(useStore.getState().settings.callFamilyIds).toEqual([
+      "mei",
+      "jamie",
+    ]);
+    expect(callableFamily(useStore.getState()).map((c) => c.name)).toEqual([
+      "Mei",
+      "Jamie",
+    ]);
+    expect(s.saveCallFamily([])).toBe(false);
+    expect(s.saveCallFamily(["missing"])).toBe(false);
+    useStore.setState({
+      settings: { ...useStore.getState().settings, callFamilyIds: ["ghost"] },
+    });
+    expect(callableFamily(useStore.getState()).map((c) => c.name)).toEqual([
+      "Jamie",
+      "Sam",
+      "Mei",
+    ]);
   });
 });
 
