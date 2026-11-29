@@ -14,6 +14,7 @@ import {
 import { useLang, useT, translate, type TranslationKey } from "../i18n";
 import { putMedia, removeMedia, useMediaURL, validMedia } from "../memory/media";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CallMessageRecorder } from "./CallMessageRecorder";
 
 interface CardDef {
   id: string;
@@ -336,6 +337,7 @@ function Row({
   thumb,
   title,
   subtitle,
+  extra,
   children,
 }: {
   open: boolean;
@@ -343,6 +345,7 @@ function Row({
   thumb: ReactNode;
   title: string;
   subtitle: string;
+  extra?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
@@ -373,6 +376,7 @@ function Row({
         </button>
       </div>
       {open && children}
+      {extra}
     </article>
   );
 }
@@ -549,6 +553,8 @@ export function FamilyMemories() {
         <div className="cph-family-list">
           {s.familyContacts.slice(0, 3).map((c) => {
             const key = `person:${c.id}`;
+            const messageKey = `message:${c.id}`;
+            const messageOpen = open === messageKey;
             const fallback = PERSON_MEMORY[c.id]
               ? translate(lang, PERSON_MEMORY[c.id])
               : "";
@@ -568,6 +574,19 @@ export function FamilyMemories() {
                 }
                 title={c.name}
                 subtitle={`${c.relation} · ${line}`}
+                extra={
+                  <div className="cph-fm-message">
+                    <button
+                      type="button"
+                      className="cph-fm-edit"
+                      aria-expanded={messageOpen}
+                      onClick={() => setOpen(messageOpen ? null : messageKey)}
+                    >
+                      Record a message
+                    </button>
+                    {messageOpen && <CallMessageRecorder contactId={c.id} />}
+                  </div>
+                }
               >
                 <PersonForm
                   contact={c}
