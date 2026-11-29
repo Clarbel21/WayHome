@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { nearestDemoPoliceStation } from "./zone/demoPolice";
 import {
   withScenarioPriority,
   clearSignals,
@@ -65,6 +66,7 @@ export interface EmergencySnapshot {
   routePosition?: number;
   policeStation?: string;
   policePromptDismissed?: boolean;
+  falseAlarm?: boolean;
   wearer: string;
   location: string;
   time: number;
@@ -76,6 +78,27 @@ export interface EmergencySnapshot {
   resolvedBy?: string;
   acknowledgedAt?: number;
   acknowledgedBy?: string;
+}
+
+export const SOS_SAFETY = { waitMs: 5 * 60_000, requiredHolds: 3 } as const;
+
+export function sosPoliceDeadline(incident: Incident | null) {
+  const rule = incident?.sosSafety;
+  return incident?.stage === "active" &&
+    incident.demoPoliceCalledAt === undefined &&
+    rule &&
+    !rule.caregiverResponded &&
+    rule.holds >= SOS_SAFETY.requiredHolds
+    ? rule.deadline
+    : null;
+}
+
+function recordSosResponse(incident: Incident): Incident;
+function recordSosResponse(incident: Incident | null): Incident | null;
+function recordSosResponse(incident: Incident | null) {
+  return incident?.sosSafety
+    ? { ...incident, sosSafety: { ...incident.sosSafety, caregiverResponded: true as const } }
+    : incident;
 }
 export function simulatedLocation(position: number) {
   const locations = [
@@ -339,6 +362,9 @@ interface State {
   settings: Settings;
   event: (event: Event, reason?: string, policeStation?: string) => void;
   dismissSosPolicePrompt: (alertId: string) => void;
+  falseAlarm: (alertId: string) => void;
+  checkSosDeadline: () => void;
+  advanceSosClock: (minutes: number) => void;
   /** Add one line to the caregiver's Updates (for add-on modules). */
   notifyCaregiver: (title: string, urgent?: boolean) => void;
   acknowledgeEmergency: (id: string) => void;
@@ -807,6 +833,8 @@ export const useStore = create<State>()(
       },
       event: (event, reason, policeStation) => {
         const current = get();
+        const openIncident = current.incident?.stage !== "resolved" ? current.incident : null;
+        if (event === "POLICE" && openIncident?.demoPoliceCalledAt !== undefined) return;
         if (
           (current.mode === "EMERGENCY_SIMULATED" ||
             (current.incident && current.incident.stage !== "resolved")) &&
@@ -821,10 +849,19 @@ export const useStore = create<State>()(
           set({ mode: "CAREGIVER_HANDOVER" });
           return;
         }
-        const incidentId =
-          current.incident && current.incident.stage !== "resolved"
-            ? current.incident.id
-            : crypto.randomUUID();
+        const incidentId = openIncident?.id ?? crypto.randomUUID();
+        const now = Date.now();
+        const priorSos = event === "SOS"
+          ? current.alerts.find((alert) =>
+              alert.emergency?.incidentId === incidentId && alert.emergency.kind === "sos",
+            )?.emergency
+          : undefined;
+        const rule = openIncident?.sosSafety;
+        const sosSafety = event === "SOS"
+          ? rule
+            ? { ...rule, holds: rule.holds + Number(now <= rule.deadline) }
+            : priorSos ? undefined : { deadline: now + SOS_SAFETY.waitMs, holds: 1 }
+          : recordSosResponse(openIncident)?.sosSafety;
         set((s) => ({
           ...(event !== "LOST" ? { missedLandmark: null } : {}),
           ...(["GUIDE", "OKAY", "LOST", "HELP"].includes(event) &&
@@ -905,8 +942,9 @@ export const useStore = create<State>()(
                   id: incidentId,
                   revision: (s.incident?.revision || 0) + 1,
                   stage: "active" as const,
+                  sosSafety,
                   ...(event === "POLICE" && policeStation
-                    ? { demoPoliceCalledAt: Date.now() }
+                    ? { demoPoliceCalledAt: now }
                     : {}),
                 },
               }
@@ -969,6 +1007,13 @@ export const useStore = create<State>()(
                       wearer: s.settings.wearer,
                       location: simulatedLocation(s.position),
                       routePosition: s.position,
+                      ...(event === "SOS" && priorSos
+                        ? {
+                            acknowledgedAt: priorSos.acknowledgedAt,
+                            acknowledgedBy: priorSos.acknowledgedBy,
+                            policePromptDismissed: priorSos.policePromptDismissed,
+                          }
+                        : {}),
                       ...(event === "POLICE" && policeStation ? { policeStation } : {}),
                       time: Date.now(),
                       safetyStatus: status.EMERGENCY_SIMULATED,
@@ -988,6 +1033,7 @@ export const useStore = create<State>()(
             ...s.alerts,
           ].slice(0, 100),
         }));
+        if (event === "SOS") get().checkSosDeadline();
       },
       notifyCaregiver: (title, urgent = false) =>
         set((s) => ({
@@ -1003,30 +1049,109 @@ export const useStore = create<State>()(
           ].slice(0, 100),
         })),
       dismissSosPolicePrompt: (alertId) =>
-        set((s) => ({
-          alerts: s.alerts.map((alert) =>
-            alert.id === alertId && alert.emergency?.kind === "sos" &&
-            !alert.emergency.resolvedAt
-              ? { ...alert, emergency: { ...alert.emergency, policePromptDismissed: true } }
-              : alert,
-          ),
-        })),
+        set((s) => {
+          const current = s.alerts.find((alert) => alert.id === alertId)?.emergency;
+          if (current?.kind !== "sos" || current.resolvedAt) return s;
+          return {
+            ...(current.incidentId === s.incident?.id
+              ? { incident: recordSosResponse(s.incident) }
+              : {}),
+            alerts: s.alerts.map((alert) =>
+              alert.emergency?.kind === "sos" &&
+              (alert.id === alertId ||
+                (current.incidentId && alert.emergency.incidentId === current.incidentId))
+                ? { ...alert, emergency: { ...alert.emergency, policePromptDismissed: true } }
+                : alert,
+            ),
+          };
+        }),
       acknowledgeEmergency: (id) =>
-        set((s) => ({
-          alerts: s.alerts.map((a) =>
-            a.id === id && a.emergency && !a.emergency.acknowledgedAt
-              ? {
-                  ...a,
-                  read: true,
-                  emergency: {
-                    ...a.emergency,
-                    acknowledgedAt: Date.now(),
-                    acknowledgedBy: s.settings.caregiver,
-                  },
-                }
-              : a,
+        set((s) => {
+          const current = s.alerts.find((alert) => alert.id === id)?.emergency;
+          if (!current || current.acknowledgedAt !== undefined) return s;
+          return {
+            ...(!current.resolvedAt && current.incidentId === s.incident?.id
+              ? { incident: recordSosResponse(s.incident) }
+              : {}),
+            alerts: s.alerts.map((a) =>
+              a.emergency &&
+              (a.id === id ||
+                (current.kind === "sos" && current.incidentId &&
+                  a.emergency.incidentId === current.incidentId && a.emergency.kind === "sos"))
+                ? {
+                    ...a,
+                    read: true,
+                    emergency: {
+                      ...a.emergency,
+                      acknowledgedAt: Date.now(),
+                      acknowledgedBy: s.settings.caregiver,
+                    },
+                  }
+                : a,
+            ),
+          };
+        }),
+      checkSosDeadline: () => {
+        const s = get();
+        const deadline = sosPoliceDeadline(s.incident);
+        if (deadline === null || Date.now() < deadline) return;
+        const alarm = s.alerts.find((alert) =>
+          alert.emergency?.incidentId === s.incident?.id && alert.emergency?.kind === "sos",
+        )?.emergency;
+        const station = nearestDemoPoliceStation(alarm?.routePosition ?? s.position).name;
+        s.event("POLICE", "No caregiver response after repeated SOS holds · Demo", station);
+      },
+      advanceSosClock: (minutes) => {
+        const incident = get().incident;
+        if (incident?.stage !== "active" || !incident.sosSafety) return;
+        set({
+          incident: {
+            ...incident,
+            sosSafety: {
+              ...incident.sosSafety,
+              deadline: incident.sosSafety.deadline - minutes * 60_000,
+            },
+          },
+        });
+        get().checkSosDeadline();
+      },
+      falseAlarm: (alertId) => {
+        const s = get();
+        const incident = s.incident;
+        const alarm = s.alerts.find((alert) => alert.emergency && !alert.emergency.resolvedAt);
+        if (!incident || incident.stage === "resolved" || alarm?.id !== alertId ||
+          alarm.emergency?.incidentId !== incident.id ||
+          (alarm.emergency.kind !== "sos" && !incident.sosSafety)) return;
+        const time = Date.now();
+        set({
+          mode: withScenarioPriority(
+            s.familyRequest && s.familyRequest.status !== "responded"
+              ? "CAREGIVER_HANDOVER"
+              : verificationBlockers(s).length || s.checkIn?.stage === "unresolved"
+                ? "CHECK_IN"
+                : "NORMAL",
+            s.signals,
           ),
-        })),
+          reviewedIncident: null,
+          incident: { ...recordSosResponse(incident), stage: "resolved", note: "False alarm" },
+          alerts: [{
+            id: crypto.randomUUID(),
+            title: "Caregiver marked SOS as a false alarm · Demo",
+            time,
+            read: false,
+            urgent: false,
+          }, ...s.alerts.map((alert) =>
+            alert.emergency?.incidentId === incident.id
+              ? { ...alert, emergency: {
+                  ...alert.emergency,
+                  falseAlarm: true,
+                  resolvedAt: time,
+                  resolvedBy: s.settings.caregiver,
+                } }
+              : alert,
+          )].slice(0, 100),
+        });
+      },
       resetEmergency: (note = "Caregiver requests incident resolution") =>
         set((s) => {
           if (!s.incident || s.incident.stage === "resolved" || !note.trim())
@@ -1034,7 +1159,7 @@ export const useStore = create<State>()(
           return {
             mode: "EMERGENCY_SIMULATED",
             incident: {
-              ...s.incident,
+              ...recordSosResponse(s.incident),
               stage: "awaiting_verification",
               note: note.trim().slice(0, 240),
               requestedAt: Date.now(),
@@ -1421,11 +1546,18 @@ export const useStore = create<State>()(
         resetListeners.forEach((listener) => listener());
       },
       read: (id) =>
-        set((s) => ({
-          alerts: s.alerts.map((a) =>
-            !id || a.id === id ? { ...a, read: true } : a,
-          ),
-        })),
+        set((s) => {
+          const alarm = id ? s.alerts.find((a) => a.id === id)?.emergency : undefined;
+          return {
+            ...(alarm?.kind === "sos" && !alarm.resolvedAt &&
+              alarm.incidentId === s.incident?.id
+              ? { incident: recordSosResponse(s.incident) }
+              : {}),
+            alerts: s.alerts.map((a) =>
+              !id || a.id === id ? { ...a, read: true } : a,
+            ),
+          };
+        }),
       saveLandmark: (l) =>
         set((s) =>
           landmarkUpdate(

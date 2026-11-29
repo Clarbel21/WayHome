@@ -73,6 +73,7 @@ import { storyCaptions, usePresenterSession } from "./components/presenterSessio
 import { DeviceConnect } from "./components/DeviceConnect";
 import { useT } from "./i18n";
 import { ZoneRuntime } from "./zone/ZoneRuntime";
+import { SosRuntime } from "./components/SosRuntime";
 import { useZone } from "./zone/store";
 import { useWatchUi } from "./components/watchUi";
 import { UpdateNotice, buildLabel } from "./components/UpdateNotice";
@@ -1261,6 +1262,7 @@ export default function App() {
       <CheckInRuntime />
       <FamilyCallRuntime />
       <ZoneRuntime />
+      <SosRuntime />
       <CareRuntime />
       <Routes>
         <Route path="/" element={<Landing />} />

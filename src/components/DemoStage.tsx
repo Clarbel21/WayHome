@@ -77,11 +77,15 @@ export function DemoStage({ presenter = false }: { presenter?: boolean } = {}) {
       id: "zone-ffwd",
       label: { en: "+8 min", id: "+8 mnt" },
       watch: {
-        en: "Moves the ladder on one step on both screens: the watch buzzes again, then offers “Call family?”, then alerts the caregiver.",
+        en: "Advances the active demo clock by eight minutes on both screens.",
         id: "Maju satu tahap di kedua layar: jam bergetar lagi, lalu menawarkan “Telepon keluarga?”, lalu memberi tahu pendamping.",
       },
       icon: FastForward,
-      run: () => zone.fastForward(8),
+      run: () => {
+        if (sos) s.advanceSosClock(8);
+        else zone.fastForward(8);
+      },
+      allowedInSos: true,
     },
     {
       id: "walk",
@@ -228,7 +232,10 @@ export function DemoStage({ presenter = false }: { presenter?: boolean } = {}) {
                 disabled={
                   (sos && !m.allowedInSos) ||
                   (m.needsCalm && incidentOpen) ||
-                  (m.id === "zone-ffwd" && !zone.active)
+                  (m.id === "zone-ffwd" &&
+                    (sos
+                      ? s.incident?.stage !== "active" || !s.incident.sosSafety
+                      : !zone.active))
                 }
                 title={
                   m.needsCalm && incidentOpen
