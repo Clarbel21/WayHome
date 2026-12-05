@@ -45,6 +45,7 @@
 
 #include "watch_state.h"
 #include "watch_hal.h"
+#include "presentation_watch.h"
 #include "ble_service.h"
 #include "watch_ui.h"
 #include "watch_audio.h"
@@ -376,6 +377,19 @@ void setup() {
 
 void loop() {
   lv_task_handler();
+  // The PMIC exposes short power-key clicks. Long power holds keep their
+  // hardware power behavior; touchscreen holds remain the three-second SOS.
+  static uint32_t lastKeyPoll = 0;
+  static bool wasPresenting = false;
+  const bool presenting = presentation::active();
+  if (presenting && !wasPresenting) { power.clearIrqStatus(); lastKeyPoll = millis(); }
+  wasPresenting = presenting;
+  if (presenting && millis() - lastKeyPoll >= 50) {
+    lastKeyPoll = millis();
+    power.getIrqStatus();
+    if (power.isPekeyShortPressIrq()) presentation::advanceButton();
+    power.clearIrqStatus();
+  }
   disorient::tick();  // same thread as LVGL, so it may call ui::
 
 #ifdef DIRECT_RENDER_MODE

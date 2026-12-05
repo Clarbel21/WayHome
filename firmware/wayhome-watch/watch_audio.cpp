@@ -222,6 +222,8 @@ void ringStart() {
   job = Job::Ring;
 }
 
+void stopAll() { ringAfterSay=false; sayToken++; job=Job::Idle; }
+
 void ringStop() {
   ringAfterSay = false;
   if (job == Job::Ring) job = Job::Idle;

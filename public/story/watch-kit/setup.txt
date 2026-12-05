@@ -1,0 +1,11 @@
+WayHome presentation watch
+Media pack 460030284
+
+1. Install the matching presentation firmware using the included firmware/setup guide.
+2. Extract sd-card.zip onto the SD card root. Keep the folder wayhome/presentation intact. Other voice/call folders can stay.
+3. Insert the card and restart the watch.
+4. Open https://clarbel21.github.io/WayHome/ in desktop Chrome/Edge (or the matching local presentation). Press P, then Connect presentation watch. Choose Sprout Watch.
+5. Wait for Synchronized. Tap the watch face or short-press the side key to advance. Website arrows/Space stay available. Hold the watch FACE for three seconds for SOS; the side power-key long hold retains hardware behavior.
+6. Reset Presentation resets both displays. Resolve an active SOS explicitly before resetting. No recognition, arrival or reset silently resolves an incident.
+
+Sound comes from the laptop; this mode does not play watch speech. Bluetooth projection does not provide actual GPS, pulse sensing, calls or dispatch.

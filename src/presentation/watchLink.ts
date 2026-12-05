@@ -1,0 +1,447 @@
+import { create } from "zustand";
+import { useStore } from "../store";
+import { useVoiceSession, currentLandmark } from "./voiceModel";
+import { useMouthMotion } from "./lipSync";
+import {
+  usePresentation,
+  nextPresentation,
+  presentationInterrupted,
+} from "./presentationFlow";
+import { useTheatre } from "./theatre";
+import { setPresentationGuard } from "./presentationGuard";
+import { watchPack, WatchMedia } from "./watchMedia";
+import {
+  PRESENTATION_UUID,
+  WATCH_SERVICE,
+  WATCH_SOS,
+  SHAPES,
+  WatchFlag,
+  encodeFrame,
+  decodeWatchEvent,
+  newerSequence,
+  type WatchFrame,
+  type WatchEvent,
+} from "./watchProtocol";
+export const useWatchLink = create<{
+  status: "idle" | "pairing" | "syncing" | "ready" | "lost" | "error";
+  message: string;
+  pixels: Uint8ClampedArray | null;
+  slide: number | null;
+}>(() => ({
+  status: "idle",
+  message:
+    "Pair the presentation watch to show the same scene on both screens.",
+  pixels: null,
+  slide: null,
+}));
+const randomSession = () => {
+  const b = new Uint32Array(1);
+  crypto.getRandomValues(b);
+  return b[0] || 1;
+};
+export class PresentationWatchLink {
+  private device: BluetoothDevice | null = null;
+  private characteristic: BluetoothRemoteGATTCharacteristic | null = null;
+  private sos: BluetoothRemoteGATTCharacteristic | null = null;
+  private media = new WatchMedia();
+  private session = 0;
+  private revision = 0;
+  private run = -1;
+  private key = "";
+  private desired: WatchFrame | null = null;
+  private acknowledged = 0;
+  private sequence: number | null = null;
+  private pending: WatchFrame | null = null;
+  private busy = false;
+  private sentAt = 0;
+  private lastPacket = "";
+  private acknowledgedAt = 0;
+  private stopListeners: (() => void)[] = [];
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private inputEnabled = true;
+  private generation = 0;
+  private active = false;
+  start() {
+    const update = () => this.update();
+    this.stopListeners = [
+      useStore.subscribe(update),
+      useVoiceSession.subscribe(update),
+      useMouthMotion.subscribe(update),
+      usePresentation.subscribe(update),
+      useTheatre.subscribe(update),
+      setPresentationGuard(() => this.canAdvance()),
+    ];
+    this.timer = setInterval(update, 70);
+    return () => {
+      clearInterval(this.timer);
+      this.stopListeners.forEach((f) => f());
+      this.stopListeners = [];
+      void this.disconnect();
+    };
+  }
+  setInputEnabled(value: boolean) {
+    this.inputEnabled = value;
+    this.update();
+  }
+  canAdvance() {
+    if (!this.active) return true;
+    return (
+      useWatchLink.getState().status === "ready" &&
+      this.desired?.revision === this.acknowledged &&
+      this.inputEnabled
+    );
+  }
+  private frame(): Omit<WatchFrame, "session" | "revision"> {
+    const s = useStore.getState(),
+      v = useVoiceSession.getState(),
+      flow = usePresentation.getState(),
+      t = useTheatre.getState();
+    const urgent = !!s.incident && s.incident.stage !== "resolved";
+    const owned =
+      urgent &&
+      s.incident?.id === t.incident?.id &&
+      s.incident?.revision === t.incident?.revision;
+    let flags = urgent ? WatchFlag.Urgent : 0;
+    const interrupted = presentationInterrupted();
+    if (urgent || ["check-in", "waiting"].includes(v.phase))
+      flags |= WatchFlag.Worried;
+    if (owned) flags |= WatchFlag.Owned;
+    if (
+      s.settings.reducedMotion ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      flags |= WatchFlag.Reduced;
+    if (
+      !this.inputEnabled ||
+      document.hidden ||
+      v.paused ||
+      document.querySelector("dialog[open]")
+    )
+      flags |= WatchFlag.Paused;
+    if (interrupted || v.phase === "waiting") flags |= WatchFlag.Blocked;
+    if (
+      !urgent &&
+      (s.incident?.stage === "resolved" || (!s.incident && flow.index === 0))
+    )
+      flags |= WatchFlag.Clear;
+    let visual = 0;
+    if (v.phase === "landmark" && v.photoReady && !interrupted) {
+      const landmark = currentLandmark();
+      const photo = watchPack.photos.find(
+        (p) =>
+          p.id === landmark?.id &&
+          !landmark.photoId &&
+          new URL(landmark.photo, document.baseURI).href ===
+            new URL(`${import.meta.env.BASE_URL}${p.source}`, document.baseURI)
+              .href,
+      );
+      if (photo) visual = photo.visual;
+      else {
+        flags |= WatchFlag.Blocked | WatchFlag.Worried;
+        useWatchLink.setState({
+          message:
+            "This photo is not installed on the watch. Use the matching route or disconnect the watch.",
+        });
+      }
+    }
+    const motion = useMouthMotion.getState();
+    const mouth =
+      motion.active && !(flags & WatchFlag.Reduced)
+        ? Math.max(0, SHAPES.indexOf(motion.shape))
+        : 0;
+    const eye = document.querySelector(".soft-sprout-eye");
+    if (eye && !(flags & WatchFlag.Reduced)) {
+      const transform = getComputedStyle(eye).transform;
+      if (transform !== "none" && new DOMMatrixReadOnly(transform).m22 < 0.5)
+        flags |= WatchFlag.Blink;
+    }
+    return {
+      slide: flow.index,
+      visual,
+      mouth,
+      flags,
+      packId: watchPack.packId,
+    };
+  }
+  update() {
+    if (!this.characteristic || !this.active) return;
+    const run = usePresentation.getState().run;
+    if (run !== this.run) {
+      this.run = run;
+      this.session = randomSession();
+      this.revision = 0;
+      this.sequence = null;
+      this.key = "";
+      this.acknowledged = 0;
+    }
+    const f = this.frame();
+    const key = JSON.stringify([
+      f.slide,
+      f.visual,
+      f.flags & ~WatchFlag.Blink,
+      useVoiceSession.getState().photoEpoch,
+      useVoiceSession.getState().phase,
+      useStore.getState().incident?.id,
+      useStore.getState().incident?.revision,
+    ]);
+    if (key !== this.key) {
+      this.key = key;
+      this.revision++;
+      useWatchLink.setState({
+        status: "syncing",
+        message: "Updating the watch…",
+      });
+    }
+    this.desired = { ...f, session: this.session, revision: this.revision };
+    const packet = JSON.stringify(this.desired);
+    if (packet !== this.lastPacket || Date.now() - this.sentAt > 900) {
+      this.pending = this.desired;
+      void this.pump();
+    }
+    if (
+      this.acknowledgedAt &&
+      Date.now() - this.acknowledgedAt > 3000 &&
+      useWatchLink.getState().status !== "lost"
+    )
+      useWatchLink.setState({
+        status: "lost",
+        message: "The watch stopped responding. Reconnect before advancing.",
+      });
+  }
+  private async pump() {
+    if (this.busy || !this.characteristic) return;
+    this.busy = true;
+    const generation = this.generation;
+    try {
+      while (
+        this.pending &&
+        this.characteristic &&
+        generation === this.generation
+      ) {
+        const frame = this.pending;
+        this.pending = null;
+        this.lastPacket = JSON.stringify(frame);
+        this.sentAt = Date.now();
+        await this.characteristic.writeValue(
+          encodeFrame(frame, frame.revision === 1 ? 2 : 1),
+        );
+      }
+    } catch {
+      if (generation === this.generation)
+        useWatchLink.setState({
+          status: "lost",
+          message:
+            "The watch connection was interrupted. Reconnect to continue.",
+        });
+    } finally {
+      this.busy = false;
+    }
+  }
+  private onEvent = (event: Event) => {
+    const value = (event.target as BluetoothRemoteGATTCharacteristic).value;
+    const packet = value && decodeWatchEvent(value);
+    if (packet) this.receive(packet);
+  };
+  receive(event: WatchEvent) {
+    const frame = this.desired;
+    if (
+      !this.active ||
+      !frame ||
+      event.session !== frame.session ||
+      event.packId !== watchPack.packId ||
+      event.revision !== frame.revision ||
+      event.slide !== frame.slide
+    )
+      return;
+    if (event.status !== 0) {
+      useWatchLink.setState({
+        status: "error",
+        message:
+          event.status === 1
+            ? "The SD card is missing matching watch media. Install the watch files and restart the device."
+            : "The watch could not display this cue. Check the SD card and reconnect.",
+      });
+      return;
+    }
+    if (event.type === 129) {
+      if (event.visual !== frame.visual) return;
+      this.acknowledged = frame.revision;
+      this.acknowledgedAt = Date.now();
+      const applied = {
+        ...frame,
+        mouth: event.pose & 15,
+        flags:
+          (frame.flags & ~WatchFlag.Blink) |
+          (event.pose & 16 ? WatchFlag.Blink : 0),
+      };
+      if (applied.mouth > 8) return;
+      useWatchLink.setState({
+        status: "ready",
+        message:
+          frame.flags & WatchFlag.Blocked
+            ? "Directions are paused on both screens. Review the current request."
+            : "Watch synchronized · tap the watch to advance",
+        pixels: this.media.render(applied),
+        slide: frame.slide,
+      });
+    } else if (event.type === 130) {
+      if (
+        this.sequence !== null &&
+        !newerSequence(event.sequence, this.sequence)
+      )
+        return;
+      this.sequence = event.sequence;
+      if (
+        !this.canAdvance() ||
+        frame.flags & (WatchFlag.Paused | WatchFlag.Blocked)
+      )
+        return;
+      // Consume this exact display once. Even a refused action gets a fresh
+      // revision so the watch can release its pending button without replay.
+      nextPresentation();
+      this.key = "";
+      this.update();
+    }
+  }
+  private onSos = (event: Event) => {
+    const v = (event.target as BluetoothRemoteGATTCharacteristic).value;
+    if (v?.byteLength === 1 && v.getUint8(0) === 1)
+      useStore
+        .getState()
+        .event("SOS", "Physical presentation watch requested SOS");
+  };
+  async connect() {
+    if (useWatchLink.getState().status === "pairing") return;
+    if (this.active) {
+      if (
+        useWatchLink.getState().status !== "lost" &&
+        useWatchLink.getState().status !== "error"
+      )
+        return;
+      await this.disconnect();
+    }
+    const generation = ++this.generation;
+    useWatchLink.setState({
+      status: "pairing",
+      message: "Choose Sprout Watch in the Bluetooth picker.",
+    });
+    try {
+      if (!navigator.bluetooth)
+        throw new Error(
+          "Open this presentation in desktop Chrome or Edge to connect the watch.",
+        );
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [
+          { services: [WATCH_SERVICE] },
+          { name: "Sprout Watch" } as BluetoothLEScanFilter,
+        ],
+        optionalServices: [WATCH_SERVICE],
+      });
+      this.device = device;
+      device.addEventListener("gattserverdisconnected", () => {
+        if (generation === this.generation) {
+          this.characteristic = null;
+          useWatchLink.setState({
+            status: "lost",
+            message: "Watch disconnected. Reconnect before advancing.",
+          });
+        }
+      });
+      const server = await device.gatt!.connect(),
+        service = await server.getPrimaryService(WATCH_SERVICE);
+      let characteristic: BluetoothRemoteGATTCharacteristic;
+      try {
+        characteristic = await service.getCharacteristic(PRESENTATION_UUID);
+      } catch {
+        throw new Error(
+          "This watch needs the presentation firmware update before it can synchronize.",
+        );
+      }
+      const capability = decodeWatchEvent(await characteristic.readValue());
+      if (
+        !capability ||
+        capability.type !== 128 ||
+        capability.packId !== watchPack.packId
+      )
+        throw new Error(
+          "Watch firmware and website media versions differ. Install the matching watch kit.",
+        );
+      if (capability.session)
+        throw new Error(
+          "Another presentation is controlling this watch. Disconnect it first.",
+        );
+      if (capability.status !== 0)
+        throw new Error(
+          "The watch needs the matching SD card files. Install the watch files and restart it.",
+        );
+      await this.media.load();
+      characteristic.addEventListener(
+        "characteristicvaluechanged",
+        this.onEvent,
+      );
+      await characteristic.startNotifications();
+      this.sos = await service.getCharacteristic(WATCH_SOS);
+      this.sos.addEventListener("characteristicvaluechanged", this.onSos);
+      await this.sos.startNotifications();
+      if (generation !== this.generation) {
+        device.gatt?.disconnect();
+        return;
+      }
+      this.characteristic = characteristic;
+      if (capability.pose & (64 | 128))
+        useStore
+          .getState()
+          .event(
+            "SOS",
+            "Presentation watch reports an active SOS on connection",
+          );
+      this.active = true;
+      this.run = -1;
+      this.key = "";
+      this.acknowledgedAt = Date.now();
+      this.update();
+    } catch (error) {
+      if (generation !== this.generation) return;
+      this.device?.gatt?.disconnect();
+      this.device = null;
+      this.characteristic = null;
+      this.active = false;
+      useWatchLink.setState({
+        status: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not connect the watch.",
+      });
+    }
+  }
+  async disconnect() {
+    ++this.generation;
+    const chr = this.characteristic,
+      frame = this.desired;
+    this.active = false;
+    this.pending = null;
+    if (chr && frame)
+      try {
+        await chr.writeValue(encodeFrame(frame, 0));
+      } catch {
+        /* BLE lease expires on the watch if the browser disappears. */
+      }
+    this.characteristic = null;
+    this.sos?.removeEventListener("characteristicvaluechanged", this.onSos);
+    this.sos = null;
+    chr?.removeEventListener("characteristicvaluechanged", this.onEvent);
+    this.device?.gatt?.disconnect();
+    this.device = null;
+    useWatchLink.setState({
+      status: "idle",
+      message: "Watch disconnected · website controls remain available.",
+      pixels: null,
+      slide: null,
+    });
+  }
+  get connected() {
+    return this.active;
+  }
+}
+export const presentationWatch = new PresentationWatchLink();

@@ -3,3 +3,6 @@ dist/
 *.tsbuildinfo
 playwright-report/
 test-results/
+
+# Generated Arduino build output (ELF, maps, full-flash images)
+firmware/**/build/

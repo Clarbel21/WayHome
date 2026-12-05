@@ -1,0 +1,2 @@
+# Keep native RGB565 SD assets byte-for-byte on every platform.
+public/story/watch-kit/wayhome/presentation/*.raw binary

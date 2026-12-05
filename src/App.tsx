@@ -69,8 +69,12 @@ import { EmergencyAssistance } from "./components/EmergencyAssistance";
 import { CompanionPersonalization } from "./components/CompanionPersonalization";
 import { Sprout } from "./components/Sprout";
 import { DemoStage, LangSwitch } from "./components/DemoStage";
-import { storyCaptions, usePresenterSession } from "./components/presenterSession";
+import {
+  storyCaptions,
+  usePresenterSession,
+} from "./components/presenterSession";
 import { DeviceConnect } from "./components/DeviceConnect";
+import { StoryPresentation } from "./presentation/StoryPresentation";
 import { useT } from "./i18n";
 import { ZoneRuntime } from "./zone/ZoneRuntime";
 import { SosRuntime } from "./components/SosRuntime";
@@ -878,7 +882,9 @@ function Companion() {
           </Link>
         </div>
       </header>
-      <main className={`companion-main viewport-stage${presenting ? " presenting" : ""}`}>
+      <main
+        className={`companion-main viewport-stage${presenting ? " presenting" : ""}`}
+      >
         <div className="stage-heading">
           <div className="eyebrow">A FAMILIAR FRIEND, ALWAYS NEAR</div>
           <h1>
@@ -921,7 +927,9 @@ function Companion() {
           <DeviceConnect />
         </div>
         {story && (
-          <p className="presenter-caption" role="status">{storyCaptions[story]}</p>
+          <p className="presenter-caption" role="status">
+            {storyCaptions[story]}
+          </p>
         )}
         <div className={`shared-devices view-${deviceView}`}>
           {deviceView !== "watch" && (
@@ -1265,7 +1273,9 @@ export default function App() {
       <SosRuntime />
       <CareRuntime />
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<StoryPresentation />} />
+        <Route path="/overview" element={<Landing />} />
+        <Route path="/story" element={<StoryPresentation />} />
         <Route path="/companion" element={<Companion />} />
         <Route path="/together" element={<Companion />} />
         <Route path="/journeys/:id" element={<JourneyPlayer />} />

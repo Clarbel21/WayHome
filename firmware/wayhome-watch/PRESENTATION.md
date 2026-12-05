@@ -1,0 +1,94 @@
+# WayHome presentation watch — installation and rehearsal
+
+For Clarine: this kit synchronizes the current website story with the native
+Sprout watch display. It contains the compiled application, complete sketch
+source, LVGL configuration, and matching SD-card images. Pack **460030284**.
+Audio comes from the laptop. No live sensing, calls or emergency dispatch are
+provided by this presentation connection.
+
+## Install
+
+1. Keep a copy of the watch's working firmware and SD card. Confirm the board is
+   **Waveshare ESP32-S3-Touch-AMOLED-2.06**, with the project's existing **16 MB
+   flash / 3 MB app / 9.9 MB FAT** layout and **OPI PSRAM**. The binary is built
+   for that layout; a different installed layout needs a source build using the
+   correct board configuration.
+2. Extract `sd-card.zip` to the SD-card root. The result must be
+   `/wayhome/presentation/manifest.json` and 28 `.raw` files. Preserve existing
+   voice/call files. Insert the card before restarting the watch.
+3. Extract `firmware.zip`. For the matching existing layout, use esptool to write
+   **only `firmware.bin` at `0x10000`**. Example with esptool 5:
+
+   ```sh
+   esptool --chip esp32s3 --port YOUR_SERIAL_PORT write-flash 0x10000 firmware.bin
+   ```
+
+   Do not erase all flash or write this application at address zero. This kit
+   deliberately omits a merged full-flash image to preserve the existing FAT
+   partition. If the layout is uncertain, use the source route below.
+4. Source route: open `source/wayhome-watch/wayhome-watch.ino` in Arduino IDE.
+   Use esp32 core **3.3.11**, NimBLE-Arduino **2.5.2**, and the Waveshare Arduino
+   libraries. Replace the libraries' `lv_conf.h` with the supplied
+   `source/lvgl-config/lv_conf.h`. Select ESP32S3 Dev Module, Flash16MB,
+   16M Flash (3MB APP/9.9MB FATFS), OPI PSRAM, USB CDC On Boot enabled.
+   Compile and upload. Board/library details are in the included sketch README.
+
+The compiled application has been built successfully, and protocol/browser tests
+pass with simulated Bluetooth. It has **not been flashed or tested on a physical
+watch here**. Check the hardware before relying on it for the presentation.
+
+## Connect and rehearse
+
+1. Open `https://clarbel21.github.io/WayHome/` in desktop Chrome or Edge on the
+   laptop, with Bluetooth on. For local rehearsal, use
+   `http://localhost:5175/#/story`. Keep the site tab
+   visible and close any other app connected to Sprout Watch.
+2. Press **P**. Review and independently approve each garden, bakery and home
+   landmark/instruction before the show. Confirm laptop sound works.
+3. Open **Presentation watch**, click **Connect presentation watch**, and choose
+   **Sprout Watch**. Wait for **Synchronized**, then close P.
+4. **Tap the watch face** or **short-press the side key** to advance one cue.
+   Website Space/Right/Next also advances both. Website Left reviews a slide
+   without rewinding incident actions. The physical display mirrors the center
+   watch artwork/photo, rather than the desktop's side text or photo panel.
+5. **Hold the watch face for three seconds** to request SOS. Long-holding the
+   side power key retains its hardware behavior. Watch sound stays muted in this
+   presentation mode; the laptop plays the dialogue and alert.
+6. Rehearse the full story: companionship → zone warning → check-in → SOS →
+   first photo automatically after three seconds → recognize/arrive pairs → home.
+   The emergency remains active until an independent caregiver resolution.
+7. Open P and explicitly resolve the incident after rehearsal. Click **Reset
+   Presentation**. Both displays must return to the opening. Reset is disabled
+   during an active incident; neither recognition nor arrival establishes safety.
+
+## Hardware acceptance checks
+
+- Compare the face, mouth poses, garden/bakery/home photos on both displays.
+- Advance once from each physical input and once from Space; each advances once.
+- Unplug/reconnect Bluetooth: further advances pause until the watch reconnects.
+- Remove or mismatch the SD files: pairing must report missing media instead of
+  showing a substitute photograph. Restore the card and restart.
+- Test the three-second FACE hold, caregiver resolution and shared reset. Pair
+  once while an SOS is already active on the watch; it must remain urgent and
+  Reset Presentation must remain disabled.
+- Verify the watch speaker remains silent and laptop dialogue is clear.
+
+If pairing fails, check firmware/media pack equality, the SD folder path,
+Bluetooth permission, browser support and power. A native reconnect notice means
+watch acknowledgments stopped; reconnect through P. **Use website only** releases
+the presentation channel and permits laptop-only rehearsal.
+
+## Implementation notes
+
+The website sends 20-byte versioned cues through BLE characteristic
+`5a9c1f2e-4a0a-4c31-9a48-d1b7f30e6c21`. Native LVGL draws shared RGB565 face
+patches or the exact exported photo, then acknowledges its applied cue. The
+website watch canvas renders that acknowledged pose. Session/revision and button
+sequence checks discard stale or duplicate advances. A heartbeat lease pauses
+physical advances after a lost connection. The existing SOS characteristic stays
+available, including while disconnected; urgent requests survive reconnect.
+
+The new channel does not fabricate GPS, wear or pulse observations. Legacy
+screens/BLE stay available outside presentation mode. Re-export media with
+`npm run watch:media` only when changing artwork, then rebuild firmware and run
+`npm run watch:package -- /path/to/wayhome-watch.ino.bin` so all pack IDs match.

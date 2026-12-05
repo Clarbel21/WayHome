@@ -1,4 +1,5 @@
 #include "ble_service.h"
+#include "presentation_watch.h"
 #include "watch_state.h"
 
 #include <NimBLEDevice.h>
@@ -44,6 +45,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 
   void onDisconnect(NimBLEServer *server, NimBLEConnInfo &connInfo, int reason) override {
     watch.bleConnected = false;
+    presentation::disconnected();
     USBSerial.printf("[BLE] disconnected (reason %d), advertising again\n", reason);
     NimBLEDevice::startAdvertising();
   }
@@ -196,6 +198,7 @@ bool begin() {
   chrWearMotion->setValue(&wear, 1);
   chrAttachment->setValue(attachmentName(watch.attachment()));
 
+  presentation::attach(service);
   service->start();
 
   NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
