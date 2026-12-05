@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("caregiver simulation, landmark editing, settings and persistence", async ({
   page,
 }) => {
-  await page.goto("/#/");
+  await page.goto("/#/overview");
   await page.getByRole("link", { name: "Enter Caregiver Dashboard" }).click();
   await expect(
     page.getByRole("heading", { name: "Looking out for Alex." }),
@@ -91,7 +91,7 @@ test("mobile layout stays within the viewport and navigation works", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#/");
+  await page.goto("/#/overview");
   await expect(
     page.getByRole("link", { name: "Enter Companion Mode" }),
   ).toBeVisible();
@@ -132,9 +132,7 @@ test("wearer recognition returns home, empty approval offers help, and a short S
   await page.keyboard.down("Space");
   await page.waitForTimeout(150);
   await page.keyboard.up("Space");
-  await expect(
-    page.getByText("Help is coming. · Demo"),
-  ).not.toBeVisible();
+  await expect(page.getByText("Help is coming. · Demo")).not.toBeVisible();
   await page.goto("/#/caregiver/landmarks");
   for (const checkbox of await page.getByRole("checkbox").all())
     await checkbox.uncheck();

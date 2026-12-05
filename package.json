@@ -9,7 +9,9 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "format": "prettier --write src tests *.ts *.json index.html README.md"
+    "format": "prettier --write src tests *.ts *.json index.html README.md",
+    "watch:media": "node scripts/generate-watch-media.mjs",
+    "watch:package": "node scripts/package-watch.mjs"
   },
   "dependencies": {
     "framer-motion": "^14.4.0",

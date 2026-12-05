@@ -124,7 +124,7 @@ test("mobile stacks devices and wraps demo moments without horizontal scroll", a
 test("landing and guided story link to the live side-by-side stage", async ({
   page,
 }) => {
-  await page.goto("/#/");
+  await page.goto("/#/overview");
   await page
     .getByRole("link", { name: /Explore demo/ })
     .first()

@@ -1,4 +1,5 @@
 #include "watch_ui.h"
+#include "presentation_watch.h"
 #include "watch_audio.h"
 #include "watch_state.h"
 #include "watch_hal.h"
@@ -1501,6 +1502,7 @@ bool init() {
 }
 
 void sync() {
+  if (presentation::tick()) return;
   if (lblBattery == nullptr) return;
 
   // Screen mirror from the web app: the AMOLED follows the web watch, and

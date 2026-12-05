@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import { useT } from "../i18n";
 import { useCaregiverPopups } from "../services/caregiverPopup";
-export function SOSButton() {
+export function SOSButton({
+  label = "SOS",
+  className = "",
+  onShortPress,
+}: {
+  label?: string;
+  className?: string;
+  onShortPress?: () => void;
+}) {
   const event = useStore((s) => s.event);
   const t = useT();
   const [holding, setHolding] = useState(false);
@@ -44,6 +52,10 @@ export function SOSButton() {
     }, 3000);
   };
   const release = () => {
+    const short =
+      started.current !== null &&
+      !sent.current &&
+      performance.now() - started.current < 3000;
     if (
       started.current !== null &&
       !sent.current &&
@@ -56,11 +68,12 @@ export function SOSButton() {
         .notify("SOS sent from the watch", "Urgent help requested", true);
     }
     cancel();
+    if (short) onShortPress?.();
   };
   return (
     <button
-      className={`sos-hold ${holding ? "holding" : ""}`}
-      aria-label={`SOS ${holding ? t("sosKeep") : t("sosHold")}`}
+      className={`sos-hold ${holding ? "holding" : ""} ${className}`}
+      aria-label={`${label} ${holding ? t("sosKeep") : t("sosHold")}`}
       data-caregiver-skip-notification="true"
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary) return;

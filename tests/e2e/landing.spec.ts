@@ -5,7 +5,7 @@ test.use({ reducedMotion: "reduce" });
 test("wearing options support keyboard selection and load their product images", async ({
   page,
 }) => {
-  await page.goto("/#/");
+  await page.goto("/#/overview");
   const wrist = page.getByRole("tab", { name: "01 Wrist" });
   await wrist.focus();
   await page.keyboard.press("ArrowRight");
@@ -30,7 +30,7 @@ test("wearing options support keyboard selection and load their product images",
 test("landing preview responds without changing persisted companion state", async ({
   page,
 }) => {
-  await page.goto("/#/");
+  await page.goto("/#/overview");
   const before = await page.evaluate(() => localStorage.getItem("wayhome-v1"));
   await page.getByRole("button", { name: "I'm okay", exact: true }).click();
   await expect(

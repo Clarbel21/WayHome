@@ -11,6 +11,8 @@ void begin();
 // Phone-style ring (two short tones every 3 s) until ringStop().
 void ringStart();
 void ringStop();
+// Silent presentation projection: cancel queued ring/speech without touching safety.
+void stopAll();
 // Answered call: play the person's message — SD card /wayhome/calls/<name>.wav
 // (jamie, sam, mei), else /call-<index>.wav on the FAT partition. 16 kHz,
 // 16-bit, mono PCM WAV. Missing file = one short "answered" chime.

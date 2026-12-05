@@ -1,0 +1,131 @@
+.disorientation-panel {
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid #cbd8cb;
+  border-radius: 16px;
+  background: #f5f7ef;
+  color: #283e31;
+  font-size: 13px;
+}
+.disorientation-heading {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.disorientation-heading > div {
+  display: flex;
+  flex: 1;
+  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+}
+.disorientation-heading h3 {
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 0;
+}
+.disorientation-heading span {
+  font-size: 10px;
+  border: 1px solid #bac9b8;
+  border-radius: 20px;
+  padding: 2px 6px;
+}
+.disorientation-panel .disorientation-status {
+  margin: 10px 0;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.disorientation-score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 4px;
+}
+.disorientation-score strong {
+  font-size: 30px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.disorientation-score strong small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.disorientation-score span {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.disorientation-panel meter {
+  width: 100%;
+  height: 14px;
+  accent-color: #4a7156;
+}
+.disorientation-signals {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+}
+.disorientation-signals > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.disorientation-signals span {
+  flex: 1;
+}
+.disorientation-signals small {
+  display: block;
+  color: #576b59;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+.disorientation-signals b {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.disorientation-panel .disorientation-reasons {
+  font-size: 11px;
+  padding-left: 16px;
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.disorientation-panel .disorientation-note {
+  font-size: 10px;
+  color: #516350;
+  line-height: 1.5;
+  margin: 8px 0 0;
+}
+.disorientation-controls {
+  margin-top: 10px;
+  font-size: 11px;
+}
+.disorientation-controls summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 7px 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.disorientation-controls > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.disorientation-panel .disorientation-controls button {
+  border: 1px solid #b4c6b5;
+  border-radius: 9px;
+  background: #fffef8;
+  color: #294832;
+  min-height: 44px;
+  padding: 7px;
+  font-size: 11px;
+}
+.disorientation-controls button:disabled {
+  opacity: 0.55;
+}
+.disorientation-controls small {
+  font-size: 10px;
+  line-height: 1.5;
+  display: block;
+}

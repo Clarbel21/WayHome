@@ -1,6 +1,8 @@
 # WayHome
 
-> **New:** simpler four-tile wearable, colour-coded caregiver phone, one-click demo moments and an EN/ID switch on `#/together`. See [UI_UPGRADE.md](UI_UPGRADE.md).
+> **New presentation:** the website now opens the continuous 16-slide story, with visuals on the left, Sprout in the center and brief copy on the right. Space advances the performance; **P** opens presenter controls, independent photo approvals, watch pairing and **Reset Presentation**. The older interactive prototype remains at `#/together`, the caregiver dashboard at `#/caregiver`, and the product overview at `#/overview`.
+
+The presentation watch kit is available from **P → First-time watch setup** and at `story/watch-kit/WayHome-watch-install.zip`. It contains compiled firmware, source, matching SD assets and installation instructions. Clarine must install and verify it on the physical watch. Website audio stays on the laptop. See [presentation guide](src/presentation/README.md) and [watch installation](firmware/wayhome-watch/PRESENTATION.md).
 
 **Helping people find their way home.** A working, local-first Moonshot 101 prototype for a dementia-support companion and caregiver dashboard. Educational simulation, not a medical device. No real location tracking, calls, messages, emergency dispatch, authentication, paid APIs, or hardware.
 

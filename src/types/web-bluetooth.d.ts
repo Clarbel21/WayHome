@@ -3,6 +3,7 @@
 // Spec: https://webbluetoothcg.github.io/web-bluetooth/
 
 interface BluetoothRemoteGATTCharacteristic extends EventTarget {
+  readValue(): Promise<DataView>;
   readonly uuid: string;
   readonly value: DataView | null;
   startNotifications(): Promise<BluetoothRemoteGATTCharacteristic>;

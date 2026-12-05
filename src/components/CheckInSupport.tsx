@@ -20,10 +20,12 @@ export function FamilyCallRuntime() {
 
 // One timer for the application, even when several wearable previews are visible.
 export function CheckInRuntime() {
+  const presenting = usePresenterSession((s) => s.view !== null);
   const mode = useStore((s) => s.mode);
   const c = useStore((s) => s.checkIn);
   const connected = useStore((s) => s.connected);
   useEffect(() => {
+    if (presenting) return;
     if (mode !== "CHECK_IN") return;
     // An offline watch cannot receive a question, so nothing is created
     // until the connection is restored (reconnect or demo reset).
@@ -49,7 +51,7 @@ export function CheckInRuntime() {
       Math.max(0, c.deadline - Date.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [mode, c, connected]);
+  }, [mode, c, connected, presenting]);
   return null;
 }
 export function FamilyResponse() {
