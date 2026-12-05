@@ -61,10 +61,11 @@ it("the actual native protocol header compiles and rejects stale/corrupt packets
     execFileSync(
       "clang++",
       ["-std=c++17", "-x", "c++", "-", "-o", join(dir, "check")],
-      { input: program },
+      { input: program, timeout: 20_000 },
     );
-    execFileSync(join(dir, "check"));
+    execFileSync(join(dir, "check"), { timeout: 5_000 });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+  // CI can start the compiler cold while other test files run in parallel.
+}, 30_000);
