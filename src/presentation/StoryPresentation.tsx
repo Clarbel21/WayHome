@@ -1,5 +1,9 @@
 import { Link } from "react-router-dom";
-import { WatchConnection, WatchMirror } from "./WatchConnection";
+import {
+  SproutConnectButton,
+  WatchConnection,
+  WatchMirror,
+} from "./WatchConnection";
 import { presentationWatch, useWatchLink } from "./watchLink";
 import { canAdvancePresentation } from "./presentationGuard";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -309,6 +313,7 @@ export function StoryPresentation() {
               <span className="journey-form-name">Necklace</span>
             </button>
           </div>
+          <SproutConnectButton onDetails={() => setPresenter(true)} />
           {incident && (
             <button
               className="journey-icon journey-urgent"

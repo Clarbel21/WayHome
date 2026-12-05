@@ -13,16 +13,13 @@ async function ready(p: Page) {
   ).toBeEnabled();
 }
 async function connect(p: Page) {
-  await p.keyboard.press("p");
+  await expect(p.getByRole("complementary", { name: "Presenter controls" })).toHaveCount(0);
   await p
-    .getByRole("button", { name: "Connect presentation watch", exact: true })
+    .getByRole("button", { name: "Connect to Sprout", exact: true })
     .click();
   await expect(
-    p.getByText("Watch synchronized · tap the watch to advance", {
-      exact: true,
-    }),
+    p.getByRole("button", { name: "Sprout connected", exact: true }),
   ).toBeVisible();
-  await p.keyboard.press("p");
   await ready(p);
 }
 async function next(p: Page) {
@@ -198,9 +195,8 @@ test("a missing SD pack is rejected before activating a synchronized display", a
 }) => {
   await installWatchHarness(page, { missing: true });
   await page.reload();
-  await page.keyboard.press("p");
   await page
-    .getByRole("button", { name: "Connect presentation watch", exact: true })
+    .getByRole("button", { name: "Connect to Sprout", exact: true })
     .click();
   await expect(
     page.getByText(
