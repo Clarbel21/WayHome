@@ -50,7 +50,7 @@ export function buildPresentation(routeIds: string[]): PresentationSlide[] {
     slide(
       "approach",
       ["Notice. Reassure.", "Stay connected."],
-      "Movement, location and pulse inform a gentle check-in.",
+      "Sprout responds to a button press, a safe-zone exit, or unusual movement.",
       "none",
       "idea",
       { layout: "overview", eyebrow: "How it works" },
@@ -66,7 +66,7 @@ export function buildPresentation(routeIds: string[]): PresentationSlide[] {
     slide(
       "company-ready",
       ["Casual", "Chatting."],
-      "A little company, whenever she wants it.",
+      "She presses the side button when she wants company.",
       "companionship",
       "company",
       { layout: "chapter", eyebrow: "Scenario 01" },
@@ -90,7 +90,7 @@ export function buildPresentation(routeIds: string[]): PresentationSlide[] {
     slide(
       "walk",
       ["Leaving", "the Zone."],
-      "A gentle alert helps her turn back.",
+      "Sprout notices a simulated safe-zone exit and checks in automatically.",
       "help",
       "boundary",
       { layout: "chapter", eyebrow: "Scenario 02" },
@@ -98,7 +98,7 @@ export function buildPresentation(routeIds: string[]): PresentationSlide[] {
     slide(
       "question",
       ["Help is", "close by."],
-      "A change in pulse and movement prompts a check-in.",
+      "A simulated pattern of repeated movement prompts a check-in.",
       "cue",
       "support",
       { layout: "chapter", eyebrow: "Scenario 03 / Help & the Way Home" },
@@ -106,7 +106,7 @@ export function buildPresentation(routeIds: string[]): PresentationSlide[] {
     slide(
       "sos",
       ["Family", "alerted."],
-      "Her caregiver receives an urgent call.",
+      "Her three-second SOS hold starts a simulated caregiver call.",
       "cue",
       "support",
       { eyebrow: "Help & the Way Home" },
@@ -183,38 +183,64 @@ export function presentationInterrupted() {
     (s.incident.id !== owned?.id || s.incident.revision !== owned.revision)
   );
 }
+
+export function presentationAdvanceHold(
+  state = usePresentation.getState(),
+  slides = presentationSlides(),
+) {
+  if (presentationInterrupted())
+    return "An active or newer SOS needs caregiver review before the presentation continues.";
+  if (!canAdvancePresentation())
+    return "Wait for Sprout to synchronize, or reconnect it from the header.";
+  if (state.index >= slides.length - 1 || state.index < state.furthest)
+    return null;
+  if (slides[state.index]?.id === "sos" && Date.now() < state.callReadyAt)
+    return "The staged caregiver response follows after three seconds.";
+  const voice = useVoiceSession.getState();
+  if (voice.phase === "waiting" && useTheatre.getState().cue >= 4)
+    return voice.blocked || "Review the route before continuing.";
+  if (
+    slides[state.index]?.landmarkId &&
+    voice.phase === "landmark" &&
+    !voice.photoReady
+  )
+    return "Waiting for the landmark photo.";
+  return null;
+}
+
+export function presentationNextCue(
+  current: PresentationSlide,
+  next: PresentationSlide | undefined,
+  reviewing: boolean,
+) {
+  if (!next) return null;
+  if (reviewing) return "Continue to where you left off.";
+  if (next.id === "hello") return "Next starts the conversation.";
+  if (next.id === "walk") return "Next shows the automatic safe-zone alert.";
+  if (next.id === "question")
+    return "Next shows the automatic movement check-in.";
+  if (next.id === "sos") return "Next stages the three-second SOS hold.";
+  if (current.id === "sos")
+    return "The first photo appears after the caregiver answers.";
+  if (current.landmarkId) return "Next confirms she sees this place.";
+  if (current.id.startsWith("direction-"))
+    return "Next confirms she has arrived at this place.";
+  return null;
+}
+
 export function nextPresentation() {
   const state = usePresentation.getState();
-  if (!canAdvancePresentation()) {
-    usePresentation.setState({
-      message:
-        "Wait for the watch to synchronize, or reconnect it from Presenter settings.",
-    });
-    return false;
-  }
-  if (presentationInterrupted()) {
-    usePresentation.setState({
-      message:
-        "An active or newer SOS needs caregiver review before the presentation continues.",
-    });
-    return false;
-  }
   const slides = presentationSlides();
+  const hold = presentationAdvanceHold(state, slides);
+  if (hold) {
+    if (presentationInterrupted()) usePresentation.setState({ message: hold });
+    return false;
+  }
   const next = slides[state.index + 1];
   if (!next) return false;
   if (state.index < state.furthest) {
     usePresentation.setState({ index: state.index + 1, message: "" });
     return true;
-  }
-  if (
-    slides[state.index]?.id === "sos" &&
-    next.landmarkId &&
-    Date.now() < state.callReadyAt
-  ) {
-    usePresentation.setState({
-      message: "The staged caregiver response follows after three seconds.",
-    });
-    return false;
   }
   if (!state.routeIds.length)
     usePresentation.setState({
