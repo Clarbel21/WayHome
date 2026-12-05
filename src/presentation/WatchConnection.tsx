@@ -1,6 +1,43 @@
 import { useLayoutEffect, useRef } from "react";
+import { Bluetooth } from "lucide-react";
 import { presentationWatch, useWatchLink } from "./watchLink";
 import { watchPack } from "./watchMedia";
+
+const headerLabels = {
+  idle: "Connect to Sprout",
+  pairing: "Pairing…",
+  syncing: "Syncing…",
+  ready: "Sprout connected",
+  lost: "Reconnect Sprout",
+  error: "Retry Sprout connection",
+} as const;
+
+export function SproutConnectButton({ onDetails }: { onDetails: () => void }) {
+  const status = useWatchLink((s) => s.status);
+
+  async function connect() {
+    if (status === "ready") {
+      onDetails();
+      return;
+    }
+    await presentationWatch.connect();
+    if (useWatchLink.getState().status === "error") onDetails();
+  }
+
+  return (
+    <button
+      className="journey-sprout-connect"
+      type="button"
+      data-status={status}
+      disabled={status === "pairing" || status === "syncing"}
+      onClick={() => void connect()}
+    >
+      <Bluetooth size={16} aria-hidden="true" />
+      <span aria-live="polite">{headerLabels[status]}</span>
+    </button>
+  );
+}
+
 export function WatchMirror() {
   const pixels = useWatchLink((s) => s.pixels),
     canvas = useRef<HTMLCanvasElement>(null);
