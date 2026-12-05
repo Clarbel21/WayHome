@@ -6,6 +6,7 @@ import {
   usePresentation,
   nextPresentation,
   presentationInterrupted,
+  presentationSlides,
 } from "./presentationFlow";
 import { useTheatre } from "./theatre";
 import { setPresentationGuard } from "./presentationGuard";
@@ -16,6 +17,7 @@ import {
   WATCH_SOS,
   SHAPES,
   WatchFlag,
+  WatchVoiceCue,
   encodeFrame,
   decodeWatchEvent,
   newerSequence,
@@ -145,6 +147,19 @@ export class PresentationWatchLink {
       }
     }
     const motion = useMouthMotion.getState();
+    const slide = presentationSlides()[flow.index]?.id;
+    const voiceCue =
+      flow.index === flow.furthest &&
+      !(flags & (WatchFlag.Paused | WatchFlag.Blocked | WatchFlag.Urgent)) &&
+      !v.speaking && !motion.active
+        ? slide === "promise"
+          ? WatchVoiceCue.Hello
+          : slide === "question"
+            ? WatchVoiceCue.CheckIn
+            : slide === "closing"
+              ? WatchVoiceCue.WelcomeHome
+              : undefined
+        : undefined;
     const mouth =
       motion.active && !(flags & WatchFlag.Reduced)
         ? Math.max(0, SHAPES.indexOf(motion.shape))
@@ -160,6 +175,7 @@ export class PresentationWatchLink {
       visual,
       mouth,
       flags,
+      voiceCue,
       packId: watchPack.packId,
     };
   }

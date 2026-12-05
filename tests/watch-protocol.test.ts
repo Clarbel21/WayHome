@@ -9,6 +9,7 @@ import {
   decodeWatchEvent,
   newerSequence,
   WatchFlag,
+  WatchVoiceCue,
 } from "../src/presentation/watchProtocol";
 import { watchPack } from "../src/presentation/watchMedia";
 it("every display asset is present with its exact size and checksum", () => {
@@ -39,11 +40,13 @@ it("the wire format is 20 bytes, little endian and refuses malformed events", ()
     visual: 2,
     mouth: 8,
     flags: WatchFlag.Urgent,
+    voiceCue: WatchVoiceCue.CheckIn,
     packId: watchPack.packId,
   });
   expect(bytes.length).toBe(20);
   expect([...bytes.slice(2, 6)]).toEqual([0x78, 0x56, 0x34, 0x12]);
   expect(bytes[15]).toBe(2);
+  expect([...bytes.slice(10, 12)]).toEqual([2, 0]);
   expect(decodeWatchEvent(new DataView(bytes.buffer))).toBeNull();
   expect(decodeWatchEvent(new DataView(new ArrayBuffer(19)))).toBeNull();
   expect(newerSequence(0, 65535)).toBe(true);

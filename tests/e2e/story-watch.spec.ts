@@ -51,9 +51,13 @@ test("watch taps, Space and automatic guidance all share the same scenario; rese
 }) => {
   await connect(page);
   await expect(page.locator(".watch-mirror")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__watch.last[10]))
+    .toBe(1);
   await next(page);
   await expect(stage(page)).toHaveAttribute("data-slide", "approach");
   await ready(page);
+  expect(await page.evaluate(() => (window as any).__watch.last[10])).toBe(0);
   const event = await page.evaluate(() => {
     const w = window as any;
     const value = w.__watch.next();

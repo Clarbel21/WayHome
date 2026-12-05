@@ -2,6 +2,11 @@ export const PRESENTATION_UUID = "5a9c1f2e-4a0a-4c31-9a48-d1b7f30e6c21";
 export const WATCH_SERVICE = "5a9c1f2e-4a01-4c31-9a48-d1b7f30e6c21";
 export const WATCH_SOS = "5a9c1f2e-4a03-4c31-9a48-d1b7f30e6c21";
 export const SHAPES = "XABCDEFGH";
+export const enum WatchVoiceCue {
+  Hello = 1,
+  CheckIn = 2,
+  WelcomeHome = 3,
+}
 export const enum WatchFlag {
   Worried = 1,
   Urgent = 2,
@@ -19,6 +24,7 @@ export interface WatchFrame {
   visual: number;
   mouth: number;
   flags: number;
+  voiceCue?: WatchVoiceCue;
   packId: number;
 }
 export interface WatchEvent {
@@ -39,6 +45,7 @@ export function encodeFrame(f: WatchFrame, command = 1) {
   out[1] = command;
   v.setUint32(2, f.session, true);
   v.setUint32(6, f.revision, true);
+  out[10] = f.voiceCue ?? 0;
   out[12] = f.slide;
   out[13] = f.visual;
   out[14] = f.mouth;
