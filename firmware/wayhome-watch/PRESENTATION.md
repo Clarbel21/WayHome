@@ -3,7 +3,8 @@
 For Clarine: this kit synchronizes the current website story with the native
 Sprout watch display. It contains the compiled application, complete sketch
 source, LVGL configuration, and matching SD-card images. Pack **460030284**.
-Audio comes from the laptop. No live sensing, calls or emergency dispatch are
+The laptop plays the full dialogue. The watch can also play a few short lines
+from `wayhome/voice/` on its microSD card. No live sensing, calls or emergency dispatch are
 provided by this presentation connection.
 
 ## Install
@@ -52,8 +53,8 @@ watch here**. Check the hardware before relying on it for the presentation.
    without rewinding incident actions. The physical display mirrors the center
    watch artwork/photo, rather than the desktop's side text or photo panel.
 5. **Hold the watch face for three seconds** to request SOS. Long-holding the
-   side power key retains its hardware behavior. Watch sound stays muted in this
-   presentation mode; the laptop plays the dialogue and alert.
+   side power key retains its hardware behavior. The laptop plays the full
+   dialogue and alert. The updated watch can play brief local voice cues between lines.
 6. Rehearse the full story: companionship → zone warning → check-in → SOS →
    first photo automatically after three seconds → recognize/arrive pairs → home.
    The emergency remains active until an independent caregiver resolution.
@@ -71,7 +72,7 @@ watch here**. Check the hardware before relying on it for the presentation.
 - Test the three-second FACE hold, caregiver resolution and shared reset. Pair
   once while an SOS is already active on the watch; it must remain urgent and
   Reset Presentation must remain disabled.
-- Verify the watch speaker remains silent and laptop dialogue is clear.
+- Verify the watch plays its short greeting once and laptop dialogue remains clear.
 
 If pairing fails, check firmware/media pack equality, the SD folder path,
 Bluetooth permission, browser support and power. A native reconnect notice means
