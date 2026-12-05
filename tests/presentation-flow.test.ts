@@ -154,3 +154,22 @@ it("new photo landmarks start unapproved and never inherit illustrated fixture a
   expect(useVoiceSession.getState().phase).toBe("waiting");
   expect(core().incident?.stage).toBe("active");
 });
+
+it("updated demo directions require fresh approval while caregiver directions stay intact", () => {
+  prepareStoryPlaces();
+  const garden = core().landmarks.find((l) => l.id === "story-garden")!;
+  const bakery = core().landmarks.find((l) => l.id === "story-bakery")!;
+  core().saveLandmark({ ...garden, approved: true, instruction: "Walk toward the green garden gate." });
+  core().saveLandmark({ ...bakery, approved: true, instruction: "Walk past the bench." });
+  prepareStoryPlaces();
+  const revised = core().landmarks.find((l) => l.id === garden.id)!;
+  expect(revised.instruction).toBe("Go straight to the garden gate.");
+  expect(revised.approved).toBe(false);
+  expect(core().landmarks.find((l) => l.id === bakery.id)).toMatchObject({
+    instruction: "Walk past the bench.",
+    approved: true,
+  });
+  core().saveLandmark({ ...revised, approved: true });
+  prepareStoryPlaces();
+  expect(core().landmarks.find((l) => l.id === garden.id)?.approved).toBe(true);
+});

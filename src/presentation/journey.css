@@ -82,6 +82,13 @@
   font-size: 13px;
   line-height: 1.5;
 }
+.journey-direction-icon {
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.28em;
+  vertical-align: -0.04em;
+  color: #527452;
+}
 .journey-copy {
   animation: journey-copy-in 450ms ease;
 }

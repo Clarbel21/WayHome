@@ -101,9 +101,14 @@ test("watch taps, Space and automatic guidance all share the same scenario; rese
     "data-slide",
     "direction-story-garden",
   );
+  await ready(page);
+  expect(await page.evaluate(() => (window as any).__watch.last[13])).toBe(1);
   await next(page);
   await expect(stage(page)).toHaveAttribute("data-slide", "place-story-bakery");
   await next(page);
+  await expect(stage(page)).toHaveAttribute("data-slide", "direction-story-bakery");
+  await ready(page);
+  expect(await page.evaluate(() => (window as any).__watch.last[13])).toBe(2);
   await next(page);
   await next(page);
   await next(page);

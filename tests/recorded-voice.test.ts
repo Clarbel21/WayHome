@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { existsSync, statSync } from "node:fs";
 import { initialLandmarks } from "../src/store";
-import { recognitionLine, directionLine } from "../src/presentation/voiceModel";
+import { recognitionLine, directionLine, storyPlaces } from "../src/presentation/voiceModel";
 import { stageLines } from "../src/presentation/voiceScript";
 import {
   recordedClips,
@@ -52,6 +52,7 @@ it("all default route dialogue is recorded and speaks without demo disclaimers",
   const lines = [
     ...Object.values(stageLines),
     ...initialLandmarks.flatMap((l) => [recognitionLine(l), directionLine(l)]),
+    ...storyPlaces.map((place) => directionLine(place)),
   ];
   for (const line of lines) {
     expect(line).not.toMatch(

@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Settings2,
   X,
   Watch,
@@ -27,6 +28,7 @@ import {
   useVoicePreferences,
   prepareStoryPlaces,
   currentLandmark,
+  showingLandmarkPhoto,
 } from "./voiceModel";
 import {
   usePresentation,
@@ -195,6 +197,13 @@ export function StoryPresentation() {
   const slides = presentationSlides(),
     current = slides[flow.index] || slides[0];
   const interrupted = presentationInterrupted();
+  const landmark = currentLandmark();
+  const direction = voice.phase === "direction" && showingLandmarkPhoto(voice) &&
+    current.id === `direction-${landmark?.id}` ? landmark : undefined;
+  const turn = direction?.instruction.match(/^(Go straight|Turn left|Turn right)\b/i)?.[0];
+  const TurnIcon = turn?.toLowerCase() === "turn left"
+    ? ArrowLeft
+    : turn?.toLowerCase() === "turn right" ? ArrowRight : ArrowUp;
   const incident = !!core.incident && core.incident.stage !== "resolved";
   const locked = flow.routeIds.length > 0;
   const routeIds = locked ? flow.routeIds : preferredRoute;
@@ -448,6 +457,11 @@ export function StoryPresentation() {
                   <br />
                   <em>comes first.</em>
                 </>
+              ) : direction ? (
+                <>
+                  {turn ? <TurnIcon className="journey-direction-icon" aria-hidden="true" /> : null}
+                  {turn || "Follow the landmark"}
+                </>
               ) : (
                 <>
                   {current.title[0]}
@@ -459,8 +473,10 @@ export function StoryPresentation() {
             <p className="story-description">
               {interrupted
                 ? "An active help request needs caregiver review."
-                : current.landmarkId
-                  ? currentLandmark()?.name || current.body
+                : direction
+                  ? direction.instruction
+                  : current.landmarkId
+                  ? landmark?.name || current.body
                   : current.body}
             </p>
             {!interrupted && (hold || cue) && (
