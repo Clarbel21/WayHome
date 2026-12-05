@@ -212,8 +212,15 @@ test("the timed handoff waits for a late display acknowledgment and then continu
 }) => {
   await connect(page);
   await goto(page, "sos");
-  await ready(page);
+  await expect(stage(page)).toHaveAttribute("data-slide", "sos");
+  await expect(
+    page.getByRole("button", { name: "Next slide", exact: true }),
+  ).toBeDisabled();
   await page.keyboard.press("p");
+  await expect(page.getByRole("complementary", { name: "Presenter controls" })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__watch.last[15] & 64))
+    .toBe(64);
   await expect(page.locator(".story-page")).toHaveAttribute(
     "data-watch-status",
     "ready",
