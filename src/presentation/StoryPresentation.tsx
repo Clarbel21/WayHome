@@ -26,6 +26,7 @@ import { useTheatre, disposeTheatreAudio, stopTheatre } from "./theatre";
 import {
   useVoiceSession,
   useVoicePreferences,
+  restartSupport,
   prepareStoryPlaces,
   currentLandmark,
   showingLandmarkPhoto,
@@ -38,6 +39,8 @@ import {
   restartPresentation,
   presentationInterrupted,
   presentationAdvanceHold,
+  presentationRouteNeedsRetry,
+  retryPresentationRoute,
   presentationNextCue,
 } from "./presentationFlow";
 import { hangingCord, cordPath } from "./necklace";
@@ -213,6 +216,7 @@ export function StoryPresentation() {
       !place.instruction.trim();
   });
   const hold = presentationAdvanceHold(flow, slides);
+  const routeNeedsRetry = presentationRouteNeedsRetry(flow, slides);
   const cue = presentationNextCue(
     current,
     slides[flow.index + 1],
@@ -484,6 +488,11 @@ export function StoryPresentation() {
                 {hold || cue}
               </p>
             )}
+            {!interrupted && routeNeedsRetry && (
+              <button type="button" className="journey-review" onClick={retryPresentationRoute}>
+                Retry this landmark
+              </button>
+            )}
             {!interrupted && routeNeedsReview &&
               (current.id === "innovation" || current.id === "question") && (
                 <button type="button" className="journey-review" onClick={openRouteReview}>
@@ -585,7 +594,13 @@ export function StoryPresentation() {
           >
             Replay current voice
           </button>
-          <VoiceControls routeLocked={locked} />
+          <VoiceControls routeLocked={locked} onRetryRoute={() => {
+            if (!routeNeedsRetry) {
+              restartSupport();
+              return;
+            }
+            if (retryPresentationRoute()) setPresenter(false);
+          }} />
           <p className="journey-limits">
             All location, pulse, calls and emergency actions are staged. No real
             dispatch. Landmark recognition never resolves SOS. Navigation

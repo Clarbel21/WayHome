@@ -264,11 +264,28 @@ export function speakLine(
   }));
 }
 
-function snapshotRoute(): RouteStop[] {
-  return useVoicePreferences.getState().routeIds.map((id) => {
+function snapshotRoute(ids = useVoicePreferences.getState().routeIds): RouteStop[] {
+  return ids.map((id) => {
     const landmark = core().landmarks.find((l) => l.id === id);
     return { id, fingerprint: landmark ? fingerprint(landmark) : "missing" };
   });
+}
+
+export function retrySupportLandmark(routeIds: string[], index: number) {
+  const state = core();
+  if (!openIncident(state) || !routeIds[index]) return false;
+  const route = snapshotRoute(routeIds);
+  const issue = routeIssue(state, route);
+  if (issue) {
+    speakLine("waiting", issue, { blocked: issue, photoReady: false });
+    return false;
+  }
+  const confirmed = session().confirmed.filter((id) =>
+    routeIds.slice(0, index).includes(id),
+  );
+  useVoiceSession.setState({ route, index, confirmed, photoReady: false, paused: false });
+  showLandmark();
+  return session().phase === "landmark";
 }
 export function restartSupport() {
   if (!openIncident(core())) return;
