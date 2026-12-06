@@ -59,6 +59,32 @@ test("Space traverses product slides before starting companionship and nothing a
   );
   expect(await page.evaluate(() => (window as any).__micStarts || 0)).toBe(0);
 });
+test("the website surfaces route review and explains the next three scenario cues", async ({
+  page,
+}) => {
+  const next = page.getByRole("button", { name: "Next slide", exact: true });
+  await next.click();
+  await next.click();
+  await page.getByRole("button", { name: "Review demo route", exact: true }).click();
+  await expect(page.getByText("Review the three photo landmarks", { exact: true })).toBeFocused();
+  for (const place of ["Community garden", "Neighborhood bakery", "Home"])
+    await page.getByLabel(`Approve ${place} for navigation`, { exact: true }).check();
+  await page.getByRole("button", { name: "Close presenter settings", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Review demo route", exact: true })).toHaveCount(0);
+  await next.click();
+  await expect(page.getByText("Next starts the conversation.", { exact: true })).toBeVisible();
+  await next.click();
+  await next.click();
+  await expect(page.getByText("Next shows the automatic safe-zone alert.", { exact: true })).toBeVisible();
+  await next.click();
+  await expect(page.getByText("Next shows the automatic movement check-in.", { exact: true })).toBeVisible();
+  await next.click();
+  await expect(page.getByText("Next stages the three-second SOS hold.", { exact: true })).toBeVisible();
+  await next.click();
+  await expect(next).toBeDisabled();
+  await expect(slide(page)).toHaveAttribute("data-slide", "place-story-garden");
+  await expect(page.getByText("Next confirms she sees this place.", { exact: true })).toBeVisible();
+});
 test("Watch and Necklace preserve the same state and actual attachment observations", async ({
   page,
 }) => {

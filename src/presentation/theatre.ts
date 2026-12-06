@@ -218,7 +218,7 @@ export function advanceTheatre() {
       speakLine("chat", stageLines.hello);
       useTheatre.setState({
         caption: "A familiar hello",
-        actor: "She answers: Yes, I feel good. Then press Space.",
+        actor: "She answers, “Yes, I feel good.” Continue with Next slide.",
       });
     } else if (next === 2) {
       // A fictional sample, explicitly labelled on the presenter surface. It
@@ -227,7 +227,7 @@ export function advanceTheatre() {
       useTheatre.setState({
         caption: "A calm conversation",
         actor:
-          "Scripted pulse: 78 bpm. No real measurement or health assessment. Let the actress respond, then press Space.",
+          "Let her respond, then continue with Next slide. The displayed readings are simulated.",
       });
     } else if (next === 3) {
       speakLine("chat", stageLines.breathe);
@@ -269,14 +269,14 @@ export function advanceTheatre() {
     useTheatre.setState({
       caption: "A gentle alert",
       actor:
-        "Three soft beeps. She looks at her watch. Press Space when she notices it.",
+        "Three soft beeps play automatically. She looks at her watch, then the presenter continues.",
     });
   } else if (next === 2) {
     speakLine("check-in", stageLines.concern);
     useTheatre.setState({
       caption: "A change worth checking",
       actor:
-        "Scripted unusual pulse + movement, not a live detection. She holds her prop button for three seconds. Press Space when the hold finishes; no website hold is needed.",
+        "The movement cue is simulated. Click Next slide to stage the three-second SOS hold, or hold the side button and then continue to show the same request.",
     });
   } else if (next === 3) {
     if (!open())
@@ -310,7 +310,7 @@ export function advanceTheatre() {
       call: "connected",
       caption: "A familiar voice is close",
       actor:
-        "The caregiver answers in the performance and the first picture appears. Wait for recognition, then press Space.",
+        "The caregiver answers and the first photo appears. Continue when she sees the place.",
     });
     core().notifyCaregiver(
       "Theatre cue: caregiver answered the simulated call — SOS remains active",
@@ -342,7 +342,7 @@ export function advanceTheatre() {
       } else
         useTheatre.setState({
           caption: "Something familiar",
-          actor: `Wait for ${currentLandmark()?.name || "the picture"} to load. She says yes or presses the button when she sees it; then press Space.`,
+          actor: `Wait for ${currentLandmark()?.name || "the picture"} to load. Click Next slide or short-press the paired watch once she sees it.`,
         });
     } else if (phase === "landmark") {
       if (!confirmLandmark("button")) {
@@ -355,7 +355,7 @@ export function advanceTheatre() {
       useTheatre.setState({
         caption: "One calm instruction",
         actor:
-          "She walks toward the pictured place in the performance. When she arrives and presses the prop button, press Space for the next photo.",
+          "When she reaches the pictured place, click Next slide or short-press the paired watch once.",
       });
     } else return false;
   }
