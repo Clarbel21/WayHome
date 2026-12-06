@@ -14,8 +14,10 @@ import {
 /** Presenter/caregiver tools deliberately live outside the wearer's display. */
 export function VoiceControls({
   routeLocked = false,
+  onRetryRoute = restartSupport,
 }: {
   routeLocked?: boolean;
+  onRetryRoute?: () => void;
 }) {
   const core = useStore();
   const voice = useVoiceSession();
@@ -162,7 +164,7 @@ export function VoiceControls({
             Use three-photo route
           </button>
           {voice.phase === "waiting" && (
-            <button type="button" onClick={restartSupport}>
+            <button type="button" onClick={onRetryRoute}>
               Retry reviewed route with SOS still active
             </button>
           )}

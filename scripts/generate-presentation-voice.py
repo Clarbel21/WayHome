@@ -39,6 +39,11 @@ def fixed_lines():
         instruction = instruction.removesuffix('. Welcome home.').removesuffix('.')
         lines.add(f"That's the one, {instruction[0].lower() + instruction[1:]}, and when you arrive, press the button again so I know you're there with me.")
     lines.add("Hello, it's Sprout, and I'm happy to keep you company. How are you feeling today?")
+    lines.update([
+        "Go straight to the garden gate.",
+        "Turn left toward the bakery.",
+        "Go straight to the blue gate.",
+    ])
     return sorted(lines)
 
 async def generate(text, semaphore):

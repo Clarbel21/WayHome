@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Settings2,
   X,
   Watch,
@@ -25,8 +26,10 @@ import { useTheatre, disposeTheatreAudio, stopTheatre } from "./theatre";
 import {
   useVoiceSession,
   useVoicePreferences,
+  restartSupport,
   prepareStoryPlaces,
   currentLandmark,
+  showingLandmarkPhoto,
 } from "./voiceModel";
 import {
   usePresentation,
@@ -36,6 +39,8 @@ import {
   restartPresentation,
   presentationInterrupted,
   presentationAdvanceHold,
+  presentationRouteNeedsRetry,
+  retryPresentationRoute,
   presentationNextCue,
 } from "./presentationFlow";
 import { hangingCord, cordPath } from "./necklace";
@@ -195,6 +200,13 @@ export function StoryPresentation() {
   const slides = presentationSlides(),
     current = slides[flow.index] || slides[0];
   const interrupted = presentationInterrupted();
+  const landmark = currentLandmark();
+  const direction = voice.phase === "direction" && showingLandmarkPhoto(voice) &&
+    current.id === `direction-${landmark?.id}` ? landmark : undefined;
+  const turn = direction?.instruction.match(/^(Go straight|Turn left|Turn right)\b/i)?.[0];
+  const TurnIcon = turn?.toLowerCase() === "turn left"
+    ? ArrowLeft
+    : turn?.toLowerCase() === "turn right" ? ArrowRight : ArrowUp;
   const incident = !!core.incident && core.incident.stage !== "resolved";
   const locked = flow.routeIds.length > 0;
   const routeIds = locked ? flow.routeIds : preferredRoute;
@@ -204,6 +216,7 @@ export function StoryPresentation() {
       !place.instruction.trim();
   });
   const hold = presentationAdvanceHold(flow, slides);
+  const routeNeedsRetry = presentationRouteNeedsRetry(flow, slides);
   const cue = presentationNextCue(
     current,
     slides[flow.index + 1],
@@ -448,6 +461,11 @@ export function StoryPresentation() {
                   <br />
                   <em>comes first.</em>
                 </>
+              ) : direction ? (
+                <>
+                  {turn ? <TurnIcon className="journey-direction-icon" aria-hidden="true" /> : null}
+                  {turn || "Follow the landmark"}
+                </>
               ) : (
                 <>
                   {current.title[0]}
@@ -459,14 +477,21 @@ export function StoryPresentation() {
             <p className="story-description">
               {interrupted
                 ? "An active help request needs caregiver review."
-                : current.landmarkId
-                  ? currentLandmark()?.name || current.body
+                : direction
+                  ? direction.instruction
+                  : current.landmarkId
+                  ? landmark?.name || current.body
                   : current.body}
             </p>
             {!interrupted && (hold || cue) && (
               <p className="journey-next-cue" id="presentation-next-cue" aria-live="polite">
                 {hold || cue}
               </p>
+            )}
+            {!interrupted && routeNeedsRetry && (
+              <button type="button" className="journey-review" onClick={retryPresentationRoute}>
+                Retry this landmark
+              </button>
             )}
             {!interrupted && routeNeedsReview &&
               (current.id === "innovation" || current.id === "question") && (
@@ -569,7 +594,13 @@ export function StoryPresentation() {
           >
             Replay current voice
           </button>
-          <VoiceControls routeLocked={locked} />
+          <VoiceControls routeLocked={locked} onRetryRoute={() => {
+            if (!routeNeedsRetry) {
+              restartSupport();
+              return;
+            }
+            if (retryPresentationRoute()) setPresenter(false);
+          }} />
           <p className="journey-limits">
             All location, pulse, calls and emergency actions are staged. No real
             dispatch. Landmark recognition never resolves SOS. Navigation

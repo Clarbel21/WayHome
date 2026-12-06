@@ -15,6 +15,7 @@ import {
   shortPress,
   receiveVoice,
   currentLandmark,
+  showingLandmarkPhoto,
   landmarkLoaded,
   landmarkFailed,
   nextSupportBeat,
@@ -391,7 +392,7 @@ export const VoiceCompanion = forwardRef<VoiceWatchHandle>(
         aria-label="Sprout voice companion display"
       >
         <div
-          className={`voice-watch-portrait ${v.phase === "landmark" && v.photoReady ? "is-away" : ""}`}
+          className={`voice-watch-portrait ${showingLandmarkPhoto(v) ? "is-away" : ""}`}
         >
           <SoftSprout
             state={expression}
@@ -399,9 +400,9 @@ export const VoiceCompanion = forwardRef<VoiceWatchHandle>(
           />
         </div>
         <div
-          className={`voice-watch-photo ${v.phase === "landmark" && v.photoReady ? "is-present" : ""}`}
+          className={`voice-watch-photo ${showingLandmarkPhoto(v) ? "is-present" : ""}`}
         >
-          {v.phase === "landmark" && <LandmarkImage />}
+          {(v.phase === "landmark" || v.phase === "direction") && <LandmarkImage />}
         </div>
         {attention && (
           <div className="voice-watch-aura" aria-hidden="true">

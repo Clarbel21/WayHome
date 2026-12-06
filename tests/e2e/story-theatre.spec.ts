@@ -75,7 +75,12 @@ test("three scenarios, beep then voice, timed caregiver response and three exact
     fullPage: true,
     animations: "disabled",
   });
-  for (const name of ["garden", "bakery", "home"]) {
+  const directions = {
+    garden: "Go straight to the garden gate.",
+    bakery: "Turn left toward the bakery.",
+    home: "Go straight to the blue gate.",
+  };
+  for (const name of ["garden", "bakery", "home"] as const) {
     if (name !== "garden") await page.keyboard.press("Space");
     await expect(page.locator(".journey-stage")).toHaveAttribute(
       "data-slide",
@@ -97,9 +102,11 @@ test("three scenarios, beep then voice, timed caregiver response and three exact
       "data-phase",
       "direction",
     );
-    await expect(page.locator(".voice-watch .sr-only")).toContainText(
-      "when you arrive, press the button again",
-    );
+    await expect(page.locator(".voice-watch .sr-only")).toHaveText(directions[name]);
+    await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
+    await expect(photo).toHaveAttribute("src", new RegExp(`story/landmarks/${name}-v1.png`));
+    await expect(page.getByRole("heading", { name: name === "bakery" ? "Turn left" : "Go straight", exact: true })).toBeVisible();
+    await expect(page.getByText("Next confirms she has arrived at this place.")).toBeVisible();
     // The next explicit Space is the acted arrival, not an automatic GPS update.
   }
   await page.keyboard.press("Space");

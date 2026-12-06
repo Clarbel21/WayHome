@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { useStore } from "../store";
-import { useVoiceSession, currentLandmark } from "./voiceModel";
+import { useVoiceSession, currentLandmark, showingLandmarkPhoto } from "./voiceModel";
 import { useMouthMotion } from "./lipSync";
 import {
   usePresentation,
@@ -125,7 +125,7 @@ export class PresentationWatchLink {
     )
       flags |= WatchFlag.Clear;
     let visual = 0;
-    if (v.phase === "landmark" && v.photoReady && !interrupted) {
+    if (showingLandmarkPhoto(v) && !interrupted) {
       const landmark = currentLandmark();
       const photo = watchPack.photos.find(
         (p) =>

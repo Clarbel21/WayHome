@@ -22,14 +22,16 @@ export const storyPlaces = [
     id: "story-garden",
     name: "Community garden",
     file: "garden-v1.png",
-    instruction: "Walk toward the green garden gate.",
+    previousInstruction: "Walk toward the green garden gate.",
+    instruction: "Go straight to the garden gate.",
     recognition: "Look for the green arch with flowers over the gate.",
   },
   {
     id: "story-bakery",
     name: "Neighborhood bakery",
     file: "bakery-v1.png",
-    instruction: "Continue to the bakery with the peach door.",
+    previousInstruction: "Continue to the bakery with the peach door.",
+    instruction: "Turn left toward the bakery.",
     recognition:
       "Look for the red-and-white striped awning and the peach door.",
   },
@@ -37,14 +39,25 @@ export const storyPlaces = [
     id: "story-home",
     name: "Home",
     file: "home-v1.png",
-    instruction: "Your front door is just ahead. Welcome home.",
+    previousInstruction: "Your front door is just ahead. Welcome home.",
+    instruction: "Go straight to the blue gate.",
     recognition: "Look for the blue gate and the red roof.",
   },
 ];
 /** New images never inherit approval from the older illustrated sample places. */
 export function prepareStoryPlaces() {
   for (const place of storyPlaces) {
-    if (useStore.getState().landmarks.some((l) => l.id === place.id)) continue;
+    const existing = useStore.getState().landmarks.find((l) => l.id === place.id);
+    if (existing) {
+      // Review new directions before reusing approval for an older demo route.
+      if (existing.instruction === place.previousInstruction)
+        useStore.getState().saveLandmark({
+          ...existing,
+          instruction: place.instruction,
+          approved: false,
+        });
+      continue;
+    }
     useStore.getState().saveLandmark({
       id: place.id,
       name: place.name,
@@ -251,11 +264,28 @@ export function speakLine(
   }));
 }
 
-function snapshotRoute(): RouteStop[] {
-  return useVoicePreferences.getState().routeIds.map((id) => {
+function snapshotRoute(ids = useVoicePreferences.getState().routeIds): RouteStop[] {
+  return ids.map((id) => {
     const landmark = core().landmarks.find((l) => l.id === id);
     return { id, fingerprint: landmark ? fingerprint(landmark) : "missing" };
   });
+}
+
+export function retrySupportLandmark(routeIds: string[], index: number) {
+  const state = core();
+  if (!openIncident(state) || !routeIds[index]) return false;
+  const route = snapshotRoute(routeIds);
+  const issue = routeIssue(state, route);
+  if (issue) {
+    speakLine("waiting", issue, { blocked: issue, photoReady: false });
+    return false;
+  }
+  const confirmed = session().confirmed.filter((id) =>
+    routeIds.slice(0, index).includes(id),
+  );
+  useVoiceSession.setState({ route, index, confirmed, photoReady: false, paused: false });
+  showLandmark();
+  return session().phase === "landmark";
 }
 export function restartSupport() {
   if (!openIncident(core())) return;
@@ -382,10 +412,16 @@ export function recognitionLine(
     : `Can you see ${name}? Have a look at the picture, and when you spot the place, just press the button to let me know.`;
 }
 export function directionLine(landmark: Pick<Landmark, "instruction">) {
+  if (storyPlaces.some((place) => place.instruction === landmark.instruction))
+    return landmark.instruction;
   const instruction = landmark.instruction
     .replace(/\. Welcome home\.$/, "")
     .replace(/\.$/, "");
   return `That's the one, ${instruction.charAt(0).toLowerCase() + instruction.slice(1)}, and when you arrive, press the button again so I know you're there with me.`;
+}
+
+export function showingLandmarkPhoto(voice: Pick<VoiceSession, "phase" | "photoReady">) {
+  return voice.photoReady && (voice.phase === "landmark" || voice.phase === "direction");
 }
 
 export function landmarkLoaded(epoch: number) {
@@ -401,7 +437,8 @@ export function landmarkLoaded(epoch: number) {
   speakLine("landmark", recognitionLine(landmark), { photoReady: true });
 }
 export function landmarkFailed(epoch: number) {
-  if (session().phase !== "landmark" || session().photoEpoch !== epoch) return;
+  const { phase, photoEpoch } = session();
+  if ((phase !== "landmark" && phase !== "direction") || photoEpoch !== epoch) return;
   const reason =
     "I'm having trouble showing you that picture, so let's stay here together while your family helps us with the next step.";
   speakLine("waiting", reason, { blocked: reason, photoReady: false });
@@ -423,10 +460,10 @@ export function confirmLandmark(source: "button" | "voice") {
     return false;
   }
   useVoiceSession.setState({
-    photoReady: false,
     confirmed: [...v.confirmed, landmark.id],
   });
   if (!openIncident(s)) {
+    useVoiceSession.setState({ photoReady: false });
     s.nextLandmark(landmark.id);
     syncVoiceContext();
     return true;
@@ -441,7 +478,8 @@ export function confirmLandmark(source: "button" | "voice") {
 export function nextSupportBeat() {
   const v = session();
   if (!openIncident(core()) || v.paused) return;
-  if (v.phase === "direction") useVoiceSession.setState({ index: v.index + 1 });
+  if (v.phase === "direction")
+    useVoiceSession.setState({ index: v.index + 1, photoReady: false });
   if (v.phase === "calming" || v.phase === "direction") showLandmark();
 }
 

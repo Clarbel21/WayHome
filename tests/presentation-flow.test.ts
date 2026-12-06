@@ -16,6 +16,7 @@ import {
   previousPresentation,
   presentationSlides,
   restartPresentation,
+  retryPresentationRoute,
 } from "../src/presentation/presentationFlow";
 const core = () => useStore.getState(),
   flow = () => usePresentation.getState();
@@ -153,4 +154,59 @@ it("new photo landmarks start unapproved and never inherit illustrated fixture a
   expect(nextPresentation()).toBe(false);
   expect(useVoiceSession.getState().phase).toBe("waiting");
   expect(core().incident?.stage).toBe("active");
+});
+
+it("retries the first photo on the same slide after route review and requires it to load", () => {
+  prepareStoryPlaces();
+  useVoicePreferences.setState({ routeIds: DEFAULT_ROUTE });
+  to("place-story-garden");
+  const incident = core().incident;
+  const firstPhoto = flow().index;
+  expect(retryPresentationRoute()).toBe(false);
+  expect(flow().index).toBe(firstPhoto);
+  for (const id of DEFAULT_ROUTE) {
+    const place = core().landmarks.find((landmark) => landmark.id === id)!;
+    core().saveLandmark({ ...place, approved: true });
+  }
+  expect(retryPresentationRoute()).toBe(true);
+  expect(flow().index).toBe(firstPhoto);
+  expect(nextPresentation()).toBe(false);
+  landmarkLoaded(useVoiceSession.getState().photoEpoch);
+  expect(nextPresentation()).toBe(true);
+  expect(presentationSlides()[flow().index].id).toBe("direction-story-garden");
+  expect(useVoiceSession.getState().line).toBe("Go straight to the garden gate.");
+  expect(core().incident).toEqual(incident);
+});
+
+it("a paused later landmark resumes that stop without repeating the caregiver call", () => {
+  to("place-garden");
+  landmarkLoaded(useVoiceSession.getState().photoEpoch);
+  to("place-home");
+  landmarkLoaded(useVoiceSession.getState().photoEpoch);
+  to("direction-home");
+  useVoiceSession.setState({ phase: "waiting", photoReady: false });
+  expect(nextPresentation()).toBe(false);
+  expect(retryPresentationRoute()).toBe(true);
+  expect(presentationSlides()[flow().index].id).toBe("place-home");
+  expect(useVoiceSession.getState().confirmed).toEqual(["garden"]);
+  expect(core().alerts.filter((a) => a.emergency?.kind === "sos")).toHaveLength(1);
+});
+
+it("updated demo directions require fresh approval while caregiver directions stay intact", () => {
+  prepareStoryPlaces();
+  const garden = core().landmarks.find((l) => l.id === "story-garden")!;
+  const bakery = core().landmarks.find((l) => l.id === "story-bakery")!;
+  core().saveLandmark({ ...garden, approved: true, instruction: "Walk toward the green garden gate." });
+  core().saveLandmark({ ...bakery, approved: true, instruction: "Walk past the bench." });
+  prepareStoryPlaces();
+  const revised = core().landmarks.find((l) => l.id === garden.id)!;
+  expect(revised.instruction).toBe("Go straight to the garden gate.");
+  expect(revised.approved).toBe(false);
+  expect(core().landmarks.find((l) => l.id === bakery.id)).toMatchObject({
+    instruction: "Walk past the bench.",
+    approved: true,
+  });
+  core().saveLandmark({ ...revised, approved: true });
+  prepareStoryPlaces();
+  expect(core().landmarks.find((l) => l.id === garden.id)?.approved).toBe(true);
 });

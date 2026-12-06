@@ -2,7 +2,12 @@ import { canAdvancePresentation } from "./presentationGuard";
 import { create } from "zustand";
 import { useStore } from "../store";
 import { useZone } from "../zone/store";
-import { useVoicePreferences, useVoiceSession } from "./voiceModel";
+import {
+  currentLandmark,
+  retrySupportLandmark,
+  useVoicePreferences,
+  useVoiceSession,
+} from "./voiceModel";
 import {
   startTheatre,
   advanceTheatre,
@@ -199,6 +204,8 @@ export function presentationAdvanceHold(
   const voice = useVoiceSession.getState();
   if (voice.phase === "waiting" && useTheatre.getState().cue >= 4)
     return voice.blocked || "Review the route before continuing.";
+  if (presentationRouteNeedsRetry(state, slides))
+    return "Reload this landmark before continuing.";
   if (
     slides[state.index]?.landmarkId &&
     voice.phase === "landmark" &&
@@ -206,6 +213,41 @@ export function presentationAdvanceHold(
   )
     return "Waiting for the landmark photo.";
   return null;
+}
+
+function routeLandmarkId(slide: PresentationSlide | undefined) {
+  return slide?.landmarkId ?? (slide?.id.startsWith("direction-")
+    ? slide.id.slice("direction-".length)
+    : undefined);
+}
+
+export function presentationRouteNeedsRetry(
+  state = usePresentation.getState(),
+  slides = presentationSlides(),
+) {
+  if (state.index !== state.furthest) return false;
+  const slide = slides[state.index];
+  const id = routeLandmarkId(slide);
+  if (!slide || !id) return false;
+  const phase = useVoiceSession.getState().phase;
+  const expected = slide.landmarkId ? "landmark" : "direction";
+  return phase !== expected || currentLandmark()?.id !== id;
+}
+
+export function retryPresentationRoute() {
+  const state = usePresentation.getState();
+  const slides = presentationSlides();
+  if (presentationInterrupted() || !presentationRouteNeedsRetry(state, slides))
+    return false;
+  const id = routeLandmarkId(slides[state.index]);
+  if (!id) return false;
+  const stop = state.routeIds.indexOf(id);
+  const index = slides.findIndex((item) => item.landmarkId === id);
+  if (stop < 0 || index < 0 || !retrySupportLandmark(state.routeIds, stop))
+    return false;
+  useTheatre.setState({ error: "" });
+  usePresentation.setState({ index, furthest: index, message: "" });
+  return true;
 }
 
 export function presentationNextCue(
