@@ -321,6 +321,18 @@ export function previousPresentation() {
     message: "",
   }));
 }
+
+export function resetPresentationSlides() {
+  usePresentation.setState((state) => ({
+    run: state.run + 1,
+    index: 0,
+    furthest: 0,
+    routeIds: [],
+    callReadyAt: 0,
+    message: "",
+  }));
+}
+
 export function restartPresentation() {
   const s = useStore.getState();
   if (s.incident && s.incident.stage !== "resolved") {
@@ -333,13 +345,6 @@ export function restartPresentation() {
   s.reset({ preserveContent: true });
   useZone.getState().reset();
   useVoiceSession.setState({ paused: false, context: "" });
-  usePresentation.setState({
-    run: usePresentation.getState().run + 1,
-    index: 0,
-    furthest: 0,
-    routeIds: [],
-    callReadyAt: 0,
-    message: "",
-  });
+  resetPresentationSlides();
   return true;
 }

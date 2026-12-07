@@ -93,6 +93,7 @@ export function stopTheatre() {
     complete: false,
     caption: "Scene ended",
     actor: "",
+    error: "",
     call: "none",
     incident: null,
   });
@@ -122,7 +123,7 @@ export function startTheatre(scenario: TheatreScenario) {
   ) {
     useTheatre.setState({
       error:
-        "Finish the current request or use Restart story in About before staging a new scene.",
+        "Finish the current request or use Reset Presentation in presenter settings to start a new rehearsal.",
     });
     return false;
   }

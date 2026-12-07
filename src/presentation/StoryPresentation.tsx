@@ -37,6 +37,7 @@ import {
   nextPresentation,
   previousPresentation,
   restartPresentation,
+  resetPresentationSlides,
   presentationInterrupted,
   presentationAdvanceHold,
   presentationRouteNeedsRetry,
@@ -289,9 +290,11 @@ export function StoryPresentation() {
         setPresenter(false);
         return;
       }
+      if (presenter || event.defaultPrevented) return;
       if (
-        presenter ||
-        (target instanceof Element && target.closest("button,a,summary"))
+        event.code === "Space" &&
+        target instanceof Element &&
+        target.closest("button,a,summary")
       )
         return;
       if (event.code === "Space" || event.key === "ArrowRight") {
@@ -310,8 +313,10 @@ export function StoryPresentation() {
   useEffect(
     () => () => {
       stopReplay();
-      if (useTheatre.getState().scenario) stopTheatre();
+      stopTheatre();
       disposeTheatreAudio();
+      useVoiceSession.setState(useVoiceSession.getInitialState(), true);
+      resetPresentationSlides();
     },
     [],
   );
