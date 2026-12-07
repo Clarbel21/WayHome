@@ -244,7 +244,9 @@ export class BleDevice implements DeviceService {
   private listeners = new Set<(e: DeviceEvent) => void>();
   private device: BluetoothDevice | null = null;
   private server: BluetoothRemoteGATTServer | null = null;
-  private notifyTargets: BluetoothRemoteGATTCharacteristic[] = [];
+  private notificationCleanups: (() => void)[] = [];
+  private initialEvents: DeviceEvent[] | null = null;
+  private onDisconnected = () => this.handleDisconnect();
   // Screen-mirror bookkeeping (see queueWatchState).
   private unsubscribeStore: (() => void) | null = null;
   private stateWriteQueued = false;
@@ -285,12 +287,29 @@ export class BleDevice implements DeviceService {
       ],
       optionalServices: [WAYHOME_SERVICE_UUID],
     });
-    device.addEventListener("gattserverdisconnected", () =>
-      this.handleDisconnect(),
-    );
+    device.addEventListener("gattserverdisconnected", this.onDisconnected);
     this.device = device;
+    this.initialEvents = [];
+    try {
+      await this.initialize(device);
+      const events = this.initialEvents;
+      if (!events) throw new Error("Sprout disconnected during pairing. Try again.");
+      this.initialEvents = null;
+      // Connecting resets the store's wear observations. Apply readings only
+      // after that reset, even if the watch sent them during the first write.
+      this.emit({ type: "connection", connected: true });
+      events.forEach((event) => this.emit(event));
+    } catch (error) {
+      if (this.device === device) this.disconnect();
+      throw error;
+    }
+  }
 
-    const server = await device.gatt!.connect();
+  private async initialize(device: BluetoothDevice) {
+    if (!device.gatt) throw new Error("Sprout does not expose a Bluetooth connection.");
+    const server = await device.gatt.connect();
+    if (this.device !== device)
+      throw new Error("Sprout disconnected during pairing. Try again.");
     this.server = server;
     const service = await server.getPrimaryService(WAYHOME_SERVICE_UUID);
     // One characteristic at a time (see gatt()): parallel discovery and
@@ -313,9 +332,8 @@ export class BleDevice implements DeviceService {
     }
     const c = (uuid: string) => this.chars.get(uuid)!;
 
-    // The watch pushes a snapshot right after connect, so subscribing must
-    // complete before we consider ourselves connected — otherwise the
-    // snapshot notifications could beat our subscriptions.
+    // Subscribe before writing the first mirror. Current firmware sends its
+    // initial readings in response to that write.
     await this.subscribeTo(c(BATTERY_UUID), batteryEvent);
     await this.subscribeTo(c(SOS_UUID), () => ({ type: "sos" }));
     await this.subscribeTo(c(GPS_UUID), gpsEvent);
@@ -351,10 +369,8 @@ export class BleDevice implements DeviceService {
       unsubArrival();
       unsubMessage();
     };
-    await this.sendWatchState().catch(() => {});
+    await this.sendWatchState();
     await this.sendMessage(useMomoMessage.getState().msg?.text ?? "");
-
-    this.emit({ type: "connection", connected: true });
   }
 
   disconnect() {
@@ -398,7 +414,7 @@ export class BleDevice implements DeviceService {
       return;
     }
     this.stateWriteQueued = true;
-    void this.sendWatchState().finally(() => {
+    void this.sendWatchState().catch(() => {}).finally(() => {
       this.stateWriteQueued = false;
       if (this.stateDirty) {
         this.stateDirty = false;
@@ -457,6 +473,12 @@ export class BleDevice implements DeviceService {
       names === this.lastSentNames
     )
       return;
+    await this.gatt(() =>
+      watchState.writeValue(
+        watchStatePayload(code, position, landmark, names, turn, contact, outside),
+      ),
+    );
+    if (this.chars.get(WATCH_STATE_UUID) !== watchState) return;
     this.lastSentCode = code;
     this.lastSentPosition = position;
     this.lastSentLandmark = landmark;
@@ -464,11 +486,6 @@ export class BleDevice implements DeviceService {
     this.lastSentContact = contact;
     this.lastSentOutside = outside;
     this.lastSentNames = names;
-    await this.gatt(() =>
-      watchState.writeValue(
-        watchStatePayload(code, position, landmark, names, turn, contact, outside),
-      ),
-    );
   }
 
   subscribe(listener: (e: DeviceEvent) => void) {
@@ -479,36 +496,43 @@ export class BleDevice implements DeviceService {
   }
 
   get connected() {
-    return this.server !== null;
+    return this.server !== null && this.initialEvents === null;
   }
 
   private async subscribeTo(
     characteristic: BluetoothRemoteGATTCharacteristic,
     mapper: (value: DataView) => DeviceEvent | null,
   ) {
-    characteristic.addEventListener("characteristicvaluechanged", (event) => {
+    const onValue = (event: Event) => {
       const target = event.target as BluetoothRemoteGATTCharacteristic;
       if (!target.value) return;
       const mapped = mapper(target.value);
-      if (mapped) this.emit(mapped);
-    });
-    this.notifyTargets.push(characteristic);
+      if (!mapped) return;
+      if (this.initialEvents && mapped.type !== "sos") this.initialEvents.push(mapped);
+      else this.emit(mapped);
+    };
+    characteristic.addEventListener("characteristicvaluechanged", onValue);
+    this.notificationCleanups.push(() =>
+      characteristic.removeEventListener("characteristicvaluechanged", onValue),
+    );
     await this.gatt(() => characteristic.startNotifications());
   }
 
   private handleDisconnect() {
-    if (!this.server) return;
+    if (!this.device) return;
+    const wasConnected = this.connected;
+    this.device.removeEventListener("gattserverdisconnected", this.onDisconnected);
+    this.device = null;
     this.server = null;
+    this.initialEvents = null;
     this.chars.clear();
     if (this.unsubscribeStore) {
       this.unsubscribeStore();
       this.unsubscribeStore = null;
     }
-    this.notifyTargets.forEach(
-      (c) => void c.stopNotifications().catch(() => {}),
-    );
-    this.notifyTargets = [];
-    this.emit({ type: "connection", connected: false });
+    this.notificationCleanups.forEach((cleanup) => cleanup());
+    this.notificationCleanups = [];
+    if (wasConnected) this.emit({ type: "connection", connected: false });
   }
 
   private emit(e: DeviceEvent) {
