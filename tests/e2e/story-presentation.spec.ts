@@ -153,6 +153,7 @@ test("returning from the dashboard starts a fresh deck with working cues", async
   await page.keyboard.press("p");
   await page.getByRole("link", { name: "Caregiver dashboard" }).click();
   await expect(page).toHaveURL(/#\/caregiver$/);
+  await expect(slide(page)).toHaveCount(0);
   await page.goBack();
   await expect(slide(page)).toHaveAttribute("data-slide", "promise");
   await forward(page, 5);
@@ -169,6 +170,7 @@ test("returning to the presentation preserves an active SOS", async ({ page }) =
   await page.keyboard.press("p");
   await page.getByRole("link", { name: "Caregiver dashboard" }).click();
   await expect(page).toHaveURL(/#\/caregiver$/);
+  await expect(slide(page)).toHaveCount(0);
   await page.goBack();
   await expect(slide(page)).toHaveAttribute("data-slide", "promise");
   await expect(
