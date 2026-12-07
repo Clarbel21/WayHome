@@ -10,6 +10,7 @@
 #include <lvgl.h>
 #include <esp_heap_caps.h>
 #include <HWCDC.h>
+#include <atomic>
 extern HWCDC USBSerial;
 namespace presentation {
 using namespace presentation_protocol;
@@ -20,6 +21,9 @@ Frame incoming,current;bool pending=false;
 bool enabled=false,mediaReady=false,lost=false,localSosPending=false,waiting=false;
 uint32_t lastFrameAt=0,pressAt=0,localSosRevision=0;bool pressing=false,holdSent=false;
 uint16_t sequence=0;uint8_t status=1,retiredIndex=0;uint32_t retired[8]={};
+uint8_t spokenCues = 0;
+std::atomic<bool> stopVoicePending{false};
+constexpr const char *VOICE_CUES[] = {"hello", "checkin", "welcome-home"};
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
 lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr;
 lv_image_dsc_t descriptor={};
@@ -100,31 +104,43 @@ void attach(NimBLEService *service){
  prepare();channel=service->createCharacteristic("5a9c1f2e-4a0a-4c31-9a48-d1b7f30e6c21",NIMBLE_PROPERTY::READ|NIMBLE_PROPERTY::WRITE|NIMBLE_PROPERTY::NOTIFY);channel->setCallbacks(new Callbacks());send(128);
 }
 bool active(){return enabled;}
-void disconnected(){lost=true;pressing=false;waiting=true;}
+void disconnected(){lost=true;pressing=false;waiting=true;stopVoicePending=true;}
 void advanceButton(){if(!enabled||!watch.bleConnected||lost||waiting||status||current.flags&(PAUSED|BLOCKED))return;waiting=true;sequence++;send(130);}
 bool tick(){
+ if (stopVoicePending.exchange(false) && enabled) audio::stopAll();
  // A legacy/offline SOS must survive opting into presentation mode. Only an
  // urgent frame may take ownership; a fresh opening/reset cannot clear it.
  if(!enabled){localSosPending=watch.sosActive;if(localSosPending)localSosRevision=current.revision;}
  Frame f;bool received=false;portENTER_CRITICAL(&mux);if(pending){f=incoming;pending=false;received=true;}portEXIT_CRITICAL(&mux);
  if(received){
-  if(f.command==0){if(enabled&&f.session==current.session){enabled=false;pressing=false;watch.remoteScreen=watch.sosActive?4:0;watch.watchStatePending=true;}return enabled;}
+  if(f.command==0){if(enabled&&f.session==current.session){audio::stopAll();enabled=false;pressing=false;watch.remoteScreen=watch.sosActive?4:0;watch.watchStatePending=true;}return enabled;}
   const bool newSession=f.session!=current.session;
   if(newSession){for(uint32_t old:retired)if(old==f.session)return enabled;}
   const bool canStart=!enabled||lost||(f.command==2&&(f.flags&CLEAR)&&!localSosPending);
   if((newSession&&!canStart)||(!newSession&&!revisionAtLeast(f.revision,current.revision)))return enabled;
   if(localSosPending&&(!(f.flags&URGENT)||(!newSession&&!revisionAtLeast(f.revision,localSosRevision+1)))){if(enabled)send(129);return enabled;}
-  if(newSession){if(current.session)retired[retiredIndex++%8]=current.session;sequence=0;waiting=false;lastVisual=-1;}
+  if (!enabled || newSession || f.slide != current.slide ||
+      ((f.flags & (URGENT | PAUSED)) & ~current.flags)) audio::stopAll();
+  if(newSession){if(current.session)retired[retiredIndex++%8]=current.session;sequence=0;waiting=false;lastVisual=-1;spokenCues=0;}
   if(f.revision!=current.revision)waiting=false;
   current=f;enabled=true;lost=false;lastFrameAt=millis();
   if(current.flags&URGENT){watch.sosActive=true;localSosPending=false;}
   else if((current.flags&CLEAR)&&!localSosPending)watch.sosActive=false;
-  audio::stopAll();draw();send(129);
+  draw();send(129);
+  if (!status && current.voiceCue && !(current.flags & (URGENT | PAUSED | BLOCKED))) {
+    // Heartbeats and mouth frames can repeat a cue. Speak only once per run.
+    const uint8_t index = current.voiceCue - 1;
+    const uint8_t seen = 1 << index;
+    if (!(spokenCues & seen)) {
+      spokenCues |= seen;
+      audio::say(VOICE_CUES[index]);
+    }
+  }
  }
  if(!enabled)return false;
- if(watch.sosActive&&!(current.flags&URGENT)&&!localSosPending){localSosPending=true;localSosRevision=current.revision;current.visual=0;current.flags|=WORRIED|URGENT|BLOCKED;lastVisual=-1;draw();}
- if(pressing&&!holdSent&&millis()-pressAt>=3000){sos();draw();}
- if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
+ if(watch.sosActive&&!(current.flags&URGENT)&&!localSosPending){audio::stopAll();localSosPending=true;localSosRevision=current.revision;current.visual=0;current.flags|=WORRIED|URGENT|BLOCKED;lastVisual=-1;draw();}
+ if(pressing&&!holdSent&&millis()-pressAt>=3000){audio::stopAll();sos();draw();}
+ if(!watch.bleConnected||millis()-lastFrameAt>3000){if(!lost)audio::stopAll();lost=true;}
  if(screen){if(lv_screen_active()!=screen)lv_screen_load(screen);lv_label_set_text(notice,lost?"Reconnect the website":status?"Check the watch SD card":"");if(lost||localSosPending)lv_obj_remove_flag(edge,LV_OBJ_FLAG_HIDDEN);else lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);}
  return true;
 }
