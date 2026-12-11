@@ -310,6 +310,13 @@ export class PresentationWatchLink {
         .getState()
         .event("SOS", "Physical presentation watch requested SOS");
   };
+  private onDeviceDisconnected = () => {
+    this.characteristic = null;
+    useWatchLink.setState({
+      status: "lost",
+      message: "Watch disconnected. Reconnect before advancing.",
+    });
+  };
   async connect() {
     if (useWatchLink.getState().status === "pairing") return;
     if (this.active) {
@@ -337,18 +344,15 @@ export class PresentationWatchLink {
         ],
         optionalServices: [WATCH_SERVICE],
       });
+      if (generation !== this.generation) return;
       this.device = device;
-      device.addEventListener("gattserverdisconnected", () => {
-        if (generation === this.generation) {
-          this.characteristic = null;
-          useWatchLink.setState({
-            status: "lost",
-            message: "Watch disconnected. Reconnect before advancing.",
-          });
-        }
-      });
-      const server = await device.gatt!.connect(),
-        service = await server.getPrimaryService(WATCH_SERVICE);
+      const server = await device.gatt!.connect();
+      if (generation !== this.generation) {
+        // A pending GATT connection can finish after disconnect() has run.
+        if (this.device !== device) server.disconnect();
+        return;
+      }
+      const service = await server.getPrimaryService(WATCH_SERVICE);
       let characteristic: BluetoothRemoteGATTCharacteristic;
       try {
         characteristic = await service.getCharacteristic(PRESENTATION_UUID);
@@ -375,19 +379,25 @@ export class PresentationWatchLink {
           "The watch needs the matching SD card files. Install the watch files and restart it.",
         );
       await this.media.load();
+      if (generation !== this.generation) return;
+      await characteristic.startNotifications();
+      if (generation !== this.generation) return;
+      const sos = await service.getCharacteristic(WATCH_SOS);
+      await sos.startNotifications();
+      if (generation !== this.generation) return;
+      if (!server.connected)
+        throw new Error("Watch disconnected during pairing. Try reconnecting.");
+      device.addEventListener(
+        "gattserverdisconnected",
+        this.onDeviceDisconnected,
+      );
       characteristic.addEventListener(
         "characteristicvaluechanged",
         this.onEvent,
       );
-      await characteristic.startNotifications();
-      this.sos = await service.getCharacteristic(WATCH_SOS);
-      this.sos.addEventListener("characteristicvaluechanged", this.onSos);
-      await this.sos.startNotifications();
-      if (generation !== this.generation) {
-        device.gatt?.disconnect();
-        return;
-      }
+      sos.addEventListener("characteristicvaluechanged", this.onSos);
       this.characteristic = characteristic;
+      this.sos = sos;
       if (capability.pose & (64 | 128))
         useStore
           .getState()
@@ -431,6 +441,10 @@ export class PresentationWatchLink {
     this.sos?.removeEventListener("characteristicvaluechanged", this.onSos);
     this.sos = null;
     chr?.removeEventListener("characteristicvaluechanged", this.onEvent);
+    this.device?.removeEventListener(
+      "gattserverdisconnected",
+      this.onDeviceDisconnected,
+    );
     this.device?.gatt?.disconnect();
     this.device = null;
     useWatchLink.setState({
