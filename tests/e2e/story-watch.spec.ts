@@ -46,6 +46,46 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
   await reviewPhotos(page);
 });
+test("leaving the presentation cancels a Bluetooth picker that resolves late", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const bluetooth = navigator.bluetooth!;
+    const requestDevice = bluetooth.requestDevice.bind(bluetooth);
+    const w = window as any;
+    w.__gattConnections = 0;
+    bluetooth.requestDevice = async (options) => {
+      const device = await requestDevice(options);
+      const gatt = device.gatt!;
+      const connect = gatt.connect.bind(gatt);
+      gatt.connect = () => {
+        w.__gattConnections++;
+        return connect();
+      };
+      await new Promise<void>((resolve) => {
+        w.__finishWatchPicker = resolve;
+      });
+      bluetooth.requestDevice = requestDevice;
+      return device;
+    };
+  });
+  await page.getByRole("button", { name: "Connect to Sprout" }).click();
+  await expect
+    .poll(() => page.evaluate(() => typeof (window as any).__finishWatchPicker))
+    .toBe("function");
+  await page.keyboard.press("p");
+  await page.getByRole("link", { name: "Caregiver dashboard" }).click();
+  await expect(stage(page)).toHaveCount(0);
+  const connections = await page.evaluate(async () => {
+    const w = window as any;
+    w.__finishWatchPicker();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return w.__gattConnections;
+  });
+  expect(connections).toBe(0);
+  await page.goBack();
+  await connect(page);
+});
 test("watch taps, Space and automatic guidance all share the same scenario; reset changes both sessions", async ({
   page,
 }) => {

@@ -205,6 +205,28 @@ test("opening presenter tools suspends the timed handoff; review slides never re
     "sos",
   );
 });
+test("presenter settings pause the web watch tap but keep the SOS hold", async ({
+  page,
+}) => {
+  await goToSlide(page, "company-ready");
+  await page.keyboard.press("p");
+  await expect(
+    page.getByRole("complementary", { name: "Presenter controls" }),
+  ).toBeVisible();
+  const side = page.locator(".story-side-sos");
+  await side.press("Space");
+  await expect(page.locator(".journey-stage")).toHaveAttribute(
+    "data-slide",
+    "company-ready",
+  );
+  await side.focus();
+  await page.keyboard.down("Space");
+  await page.clock.runFor(3100);
+  await page.keyboard.up("Space");
+  await expect(
+    page.getByRole("heading", { name: "Support comes first." }),
+  ).toBeVisible();
+});
 test("unreviewed photos visibly pause directions and keep SOS active", async ({
   page,
 }) => {

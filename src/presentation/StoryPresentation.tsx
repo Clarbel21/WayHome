@@ -107,9 +107,11 @@ function NecklaceCord({
 function LiveDevice({
   necklace,
   device,
+  shortPressEnabled,
 }: {
   necklace: boolean;
   device: React.RefObject<HTMLDivElement | null>;
+  shortPressEnabled: boolean;
 }) {
   const screen = useRef<HTMLDivElement>(null);
   const voiceWatch = useRef<VoiceWatchHandle>(null);
@@ -174,7 +176,9 @@ function LiveDevice({
       <SOSButton
         label="Side button — press to talk or confirm; SOS"
         className="story-side-sos"
-        onShortPress={() => voiceWatch.current?.press()}
+        onShortPress={
+          shortPressEnabled ? () => voiceWatch.current?.press() : undefined
+        }
       />
     </div>
   );
@@ -412,7 +416,11 @@ export function StoryPresentation() {
           </div>
         </div>
         {necklace && <NecklaceCord stage={stage} device={device} />}
-        <LiveDevice necklace={necklace} device={device} />
+        <LiveDevice
+          necklace={necklace}
+          device={device}
+          shortPressEnabled={!presenter}
+        />
         <section className="story-editorial">
           <div
             className="journey-navigation"

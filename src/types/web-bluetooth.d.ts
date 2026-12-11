@@ -18,6 +18,7 @@ interface BluetoothRemoteGATTService {
 }
 
 interface BluetoothRemoteGATTServer {
+  readonly connected: boolean;
   connect(): Promise<BluetoothRemoteGATTServer>;
   disconnect(): void;
   getPrimaryService(name: string | number): Promise<BluetoothRemoteGATTService>;
