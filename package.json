@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "format": "prettier --write src tests *.ts *.json index.html README.md",
     "watch:media": "node scripts/generate-watch-media.mjs",
-    "watch:package": "node scripts/package-watch.mjs"
+    "watch:package": "node scripts/package-watch.mjs",
+    "watch:voice": "node scripts/generate-watch-voice.mjs"
   },
   "dependencies": {
     "framer-motion": "^14.4.0",

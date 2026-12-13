@@ -19,9 +19,12 @@ portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 Frame incoming,current;bool pending=false;
 bool enabled=false,mediaReady=false,lost=false,localSosPending=false,waiting=false;
 uint32_t lastFrameAt=0,pressAt=0,localSosRevision=0;bool pressing=false,holdSent=false;
-uint16_t sequence=0;uint8_t status=1,retiredIndex=0;uint32_t retired[8]={};
+uint16_t sequence=0;uint8_t status=1,retiredIndex=0,spokenClip=0,spokenToken=0;uint32_t retired[8]={};
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
 lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr;
+// Staged call card at the top of the screen; Momo (or the location photo) stays visible below.
+lv_obj_t *callCard=nullptr,*callIcon=nullptr,*callIconLabel=nullptr,*callName=nullptr,*callStatus=nullptr;
+uint8_t shownCall=0;uint32_t callAt=0,callSecond=0xffffffffU;
 lv_image_dsc_t descriptor={};
 int lastVisual=-1,lastVariant=-1,lastMouth=-1,lastBlink=-1;
 uint32_t crcStep(uint32_t c,const uint8_t *b,size_t n){for(size_t j=0;j<n;j++){c^=b[j];for(unsigned i=0;i<8;i++)c=(c>>1)^(0xedb88320U&-(c&1));}return c;}
@@ -42,7 +45,7 @@ void prepare(){
  mediaReady=true;status=0;
 }
 void send(uint8_t type){if(!channel)return;uint8_t bytes[20];Frame f=current;f.pack=PRESENTATION_PACK;
- const uint8_t pose=type==128?(watch.sosActive?128:0)|(localSosPending?64:0):(current.mouth&15)|((current.flags&BLINK)?16:0);
+ const uint8_t pose=type==128?(watch.sosActive?128:0)|(localSosPending?64:0)|VOICE_CAPABLE|CALL_CAPABLE:(current.mouth&15)|((current.flags&BLINK)?16:0);
  if(type==128 && (!enabled||lost||!watch.bleConnected)){f.session=0;f.revision=0;}
  event(bytes,type,f,sequence,status,pose);channel->setValue(bytes,sizeof(bytes));if(type!=128 && watch.bleConnected)channel->notify();
 }
@@ -70,8 +73,32 @@ void build(){
  descriptor.header={LV_IMAGE_HEADER_MAGIC,LV_COLOR_FORMAT_RGB565,0,410,502,820,0};descriptor.data_size=410U*502U*2U;descriptor.data=pixels;
  image=lv_image_create(screen);lv_image_set_src(image,&descriptor);lv_obj_set_pos(image,0,0);lv_obj_remove_flag(image,LV_OBJ_FLAG_CLICKABLE);
  edge=lv_obj_create(screen);lv_obj_set_size(edge,410,502);lv_obj_set_style_bg_opa(edge,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(edge,2,0);lv_obj_set_style_border_color(edge,lv_color_hex(0xe68170),0);lv_obj_remove_flag(edge,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);
+ callCard=lv_obj_create(screen);lv_obj_set_size(callCard,370,LV_SIZE_CONTENT);lv_obj_align(callCard,LV_ALIGN_TOP_MID,0,22);
+ lv_obj_set_style_radius(callCard,30,0);lv_obj_set_style_bg_color(callCard,lv_color_hex(0x0f231b),0);lv_obj_set_style_bg_opa(callCard,LV_OPA_80,0);lv_obj_set_style_border_width(callCard,0,0);lv_obj_set_style_pad_all(callCard,16,0);
+ lv_obj_remove_flag(callCard,LV_OBJ_FLAG_SCROLLABLE);lv_obj_remove_flag(callCard,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_flag(callCard,LV_OBJ_FLAG_HIDDEN);
+ callIcon=lv_obj_create(callCard);lv_obj_set_size(callIcon,60,60);lv_obj_align(callIcon,LV_ALIGN_LEFT_MID,0,0);lv_obj_set_style_radius(callIcon,LV_RADIUS_CIRCLE,0);lv_obj_set_style_border_width(callIcon,0,0);lv_obj_remove_flag(callIcon,LV_OBJ_FLAG_SCROLLABLE);lv_obj_remove_flag(callIcon,LV_OBJ_FLAG_CLICKABLE);
+ callIconLabel=lv_label_create(callIcon);lv_obj_set_style_text_font(callIconLabel,&lv_font_montserrat_28,0);lv_obj_set_style_text_color(callIconLabel,lv_color_white(),0);lv_obj_center(callIconLabel);
+ callName=lv_label_create(callCard);lv_obj_set_width(callName,270);lv_obj_set_pos(callName,76,0);lv_label_set_long_mode(callName,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_font(callName,&lv_font_montserrat_24,0);lv_obj_set_style_text_color(callName,lv_color_hex(0xeef2e2),0);
+ callStatus=lv_label_create(callCard);lv_obj_set_width(callStatus,270);lv_obj_align_to(callStatus,callName,LV_ALIGN_OUT_BOTTOM_LEFT,0,4);lv_obj_set_style_text_font(callStatus,&lv_font_montserrat_18,0);lv_obj_set_style_text_color(callStatus,lv_color_hex(0xc4d1b8),0);
  notice=lv_label_create(screen);lv_obj_set_width(notice,350);lv_obj_align(notice,LV_ALIGN_CENTER,0,120);lv_obj_set_style_text_align(notice,LV_TEXT_ALIGN_CENTER,0);lv_obj_set_style_text_color(notice,lv_color_hex(0xf2e5d3),0);lv_label_set_text(notice,"");
  lv_obj_add_event_cb(screen,touch,LV_EVENT_ALL,nullptr);
+}
+void showCall(uint8_t call){
+ if(call==CALL_RINGING)audio::ringStart();else audio::ringStop();
+ shownCall=call;callSecond=0xffffffffU;if(call==CALL_CONNECTED)callAt=millis();
+ if(!callCard)return;
+ if(!call){lv_obj_add_flag(callCard,LV_OBJ_FLAG_HIDDEN);return;}
+ lv_obj_remove_flag(callCard,LV_OBJ_FLAG_HIDDEN);
+ lv_obj_set_style_bg_color(callIcon,lv_color_hex(call==CALL_POLICE?0xc2544a:0x5fae63),0);
+ lv_label_set_text(callIconLabel,call==CALL_POLICE?LV_SYMBOL_BELL:LV_SYMBOL_CALL);
+ lv_label_set_text(callName,call==CALL_POLICE?"Sam is calling the police":"Sam");
+ lv_label_set_text(callStatus,call==CALL_RINGING?"Calling...":call==CALL_CONNECTED?"0:00":"Your location was sent");
+ lv_obj_align_to(callStatus,callName,LV_ALIGN_OUT_BOTTOM_LEFT,0,4);
+}
+void tickCall(){
+ const uint8_t want=enabled&&!lost?current.call:CALL_NONE;
+ if(want!=shownCall)showCall(want);
+ if(shownCall==CALL_CONNECTED&&callStatus){const uint32_t sec=(millis()-callAt)/1000;if(sec!=callSecond){callSecond=sec;char t[12];snprintf(t,sizeof(t),"%lu:%02lu",(unsigned long)(sec/60),(unsigned long)(sec%60));lv_label_set_text(callStatus,t);}}
 }
 int find(uint8_t kind,uint8_t variant,uint8_t pose){for(unsigned i=0;i<PRESENTATION_ASSET_COUNT;i++){const auto &a=PRESENTATION_ASSETS[i];if(a.kind==kind&&a.variant==variant&&a.pose==pose)return int(i);}return -1;}
 bool patch(int index){if(index<0||!cache[index])return false;const auto &a=PRESENTATION_ASSETS[index];for(unsigned y=0;y<a.h;y++)memcpy(pixels+((a.y+y)*410U+a.x)*2U,cache[index]+y*a.w*2U,a.w*2U);return true;}
@@ -108,7 +135,7 @@ bool tick(){
  if(!enabled){localSosPending=watch.sosActive;if(localSosPending)localSosRevision=current.revision;}
  Frame f;bool received=false;portENTER_CRITICAL(&mux);if(pending){f=incoming;pending=false;received=true;}portEXIT_CRITICAL(&mux);
  if(received){
-  if(f.command==0){if(enabled&&f.session==current.session){enabled=false;pressing=false;watch.remoteScreen=watch.sosActive?4:0;watch.watchStatePending=true;}return enabled;}
+  if(f.command==0){if(enabled&&f.session==current.session){enabled=false;showCall(CALL_NONE);pressing=false;watch.remoteScreen=watch.sosActive?4:0;watch.watchStatePending=true;}return enabled;}
   const bool newSession=f.session!=current.session;
   if(newSession){for(uint32_t old:retired)if(old==f.session)return enabled;}
   const bool canStart=!enabled||lost||(f.command==2&&(f.flags&CLEAR)&&!localSosPending);
@@ -116,15 +143,26 @@ bool tick(){
   if(localSosPending&&(!(f.flags&URGENT)||(!newSession&&!revisionAtLeast(f.revision,localSosRevision+1)))){if(enabled)send(129);return enabled;}
   if(newSession){if(current.session)retired[retiredIndex++%8]=current.session;sequence=0;waiting=false;lastVisual=-1;}
   if(f.revision!=current.revision)waiting=false;
+  const bool wasEnabled=enabled&&!newSession;
   current=f;enabled=true;lost=false;lastFrameAt=millis();
   if(current.flags&URGENT){watch.sosActive=true;localSosPending=false;}
   else if((current.flags&CLEAR)&&!localSosPending)watch.sosActive=false;
-  audio::stopAll();draw();send(129);
+  // Momo speaks the website's recorded line from the SD card
+  // (/wayhome/voice/pres-NN.wav). Mouth poses keep arriving from the website's
+  // playback clock, so face and voice stay together. Only a new line (or a
+  // stop) touches the speaker; mouth-only frames leave it playing.
+  if(!wasEnabled||current.clip!=spokenClip||current.voiceToken!=spokenToken){
+   spokenClip=current.clip;spokenToken=current.voiceToken;
+   if(!wasEnabled||!current.clip)audio::stopAll();
+   if(current.clip){char name[12];snprintf(name,sizeof(name),"pres-%02u",unsigned(current.clip-1));audio::say(name);}
+  }
+  draw();send(129);
  }
  if(!enabled)return false;
  if(watch.sosActive&&!(current.flags&URGENT)&&!localSosPending){localSosPending=true;localSosRevision=current.revision;current.visual=0;current.flags|=WORRIED|URGENT|BLOCKED;lastVisual=-1;draw();}
  if(pressing&&!holdSent&&millis()-pressAt>=3000){sos();draw();}
  if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
+ tickCall();
  if(screen){if(lv_screen_active()!=screen)lv_screen_load(screen);lv_label_set_text(notice,lost?"Reconnect the website":status?"Check the watch SD card":"");if(lost||localSosPending)lv_obj_remove_flag(edge,LV_OBJ_FLAG_HIDDEN);else lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);}
  return true;
 }

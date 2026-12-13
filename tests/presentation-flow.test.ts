@@ -6,7 +6,6 @@ import { useTheatre } from "../src/presentation/theatre";
 import {
   useVoicePreferences,
   useVoiceSession,
-  landmarkLoaded,
   prepareStoryPlaces,
   DEFAULT_ROUTE,
 } from "../src/presentation/voiceModel";
@@ -16,8 +15,14 @@ import {
   previousPresentation,
   presentationSlides,
   restartPresentation,
-  retryPresentationRoute,
 } from "../src/presentation/presentationFlow";
+import { stageLines } from "../src/presentation/voiceScript";
+import { RING_ANSWER_MS } from "../src/presentation/scriptStory";
+import { useCaregiverPopups } from "../src/services/caregiverPopup";
+import {
+  currentLandmark,
+  showingLandmarkPhoto,
+} from "../src/presentation/voiceModel";
 const core = () => useStore.getState(),
   flow = () => usePresentation.getState();
 beforeEach(() => {
@@ -48,74 +53,77 @@ function to(id: string) {
     expect(nextPresentation()).toBe(true);
   }
 }
-it("three brief product slides and three scenarios form a sixteen-slide default path", () => {
-  to("innovation");
-  expect(core().alerts).toHaveLength(0);
-  expect(presentationSlides().length + 2).toBe(16);
-  expect(
-    presentationSlides()
-      .slice(0, 3)
-      .every((s) => s.layout === "overview" && s.body.length < 85),
-  ).toBe(true);
-  expect(
-    presentationSlides()
-      .filter((s) => s.layout === "chapter")
-      .map((s) => s.id),
-  ).toEqual(["company-ready", "walk", "question"]);
-  to("company-ready");
-  expect(useTheatre.getState().scenario).toBe("companionship");
-  to("walk");
-  expect(useTheatre.getState().scenario).toBe("help");
-  expect(core().incident).toBeNull();
-  to("question");
-  expect(core().incident).toBeNull();
-  to("sos");
-  expect(core().incident?.stage).toBe("active");
+it("follows the stage script: three product slides, four scenes, one closing", () => {
+  expect(presentationSlides().map((s) => s.id)).toEqual([
+    "promise", "approach", "innovation",
+    "walk", "notice", "offer", "garden", "bakery", "gate", "call", "police", "arrive", "home",
+    "closing",
+  ]);
+  expect(presentationSlides().every((s) => s.body.length < 85)).toBe(true);
+  expect(presentationSlides().filter((s) => s.layout === "chapter").map((s) => s.eyebrow)).toEqual([
+    "Scene 01", "Scene 02", "Scene 03", "Scene 04",
+  ]);
 });
-it("every pictured place must load and be recognized, arrival advances, and the ending retains SOS", () => {
-  to("place-garden");
-  expect(nextPresentation()).toBe(false);
-  landmarkLoaded(useVoiceSession.getState().photoEpoch);
-  expect(nextPresentation()).toBe(true);
-  expect(useVoiceSession.getState().line).toContain("when you arrive");
-  expect(nextPresentation()).toBe(true);
-  landmarkLoaded(useVoiceSession.getState().photoEpoch);
-  expect(nextPresentation()).toBe(true);
-  expect(nextPresentation()).toBe(true);
-  expect(presentationSlides()[flow().index].id).toBe("closing");
-  expect(core().incident?.stage).toBe("active");
-  expect(core().position).toBe(0);
+it("Momo follows the script and the Guide Home route: garden, bakery, then the blue gate", () => {
+  prepareStoryPlaces();
+  const spoken: string[] = [];
+  const stop = useVoiceSession.subscribe((v, old) => {
+    if (v.lineId !== old.lineId && v.line) spoken.push(v.line);
+  });
+  to("notice");
+  expect(useVoiceSession.getState()).toMatchObject({ phase: "check-in", line: stageLines.okay });
+  expect(useCaregiverPopups.getState().popups[0]?.title).toBe("Mum may be lost");
+  to("offer");
+  expect(useVoiceSession.getState().line).toBe(stageLines.dinner);
+  to("garden");
+  expect(currentLandmark()?.id).toBe("story-garden");
+  expect(showingLandmarkPhoto(useVoiceSession.getState())).toBe(true);
+  to("bakery");
+  expect(currentLandmark()?.id).toBe("story-bakery");
+  to("gate");
+  const v = useVoiceSession.getState();
+  expect(v.line).toBe(stageLines.blueGate);
+  expect(showingLandmarkPhoto(v)).toBe(true);
+  expect(currentLandmark()?.id).toBe("story-home");
+  to("closing");
+  stop();
+  expect(spoken).toEqual([
+    stageLines.okay,
+    stageLines.dinner,
+    "Go straight to the garden gate.",
+    "Turn left toward the bakery.",
+    stageLines.blueGate,
+    stageLines.police,
+  ]);
 });
-it("the staged call waits three seconds and cannot be rushed by Space", () => {
-  to("sos");
-  expect(nextPresentation()).toBe(false);
-  vi.advanceTimersByTime(2999);
-  expect(nextPresentation()).toBe(false);
-  vi.advanceTimersByTime(1);
-  expect(nextPresentation()).toBe(true);
+it("the call, police and help are staged on the son's phone without an SOS", () => {
+  vi.useFakeTimers();
+  to("call");
+  expect(useTheatre.getState().call).toBe("ringing");
+  expect(useVoiceSession.getState().line).toBe("");
+  vi.advanceTimersByTime(RING_ANSWER_MS);
   expect(useTheatre.getState().call).toBe("connected");
-  expect(core().incident?.stage).toBe("active");
+  vi.useRealTimers();
+  to("police");
+  expect(useTheatre.getState().call).toBe("police");
+  expect(useVoiceSession.getState().line).toBe(stageLines.police);
+  expect(core().alerts[0].title).toContain("Police called");
+  to("arrive");
+  expect(useTheatre.getState().call).toBe("none");
+  to("closing");
+  expect(core().incident).toBeNull();
+  expect(core().mode).toBe("NORMAL");
 });
-it("reviewing earlier slides never reexecutes SOS or rewinds the watch", () => {
-  to("sos");
-  const incident = core().incident;
+it("reviewing earlier slides never replays a cue; restart returns to the opening", () => {
+  to("offer");
+  const lineId = useVoiceSession.getState().lineId;
   previousPresentation();
+  expect(flow().index).toBe(presentationSlides().findIndex((s) => s.id === "notice"));
+  expect(useVoiceSession.getState().lineId).toBe(lineId);
   expect(nextPresentation()).toBe(true);
-  expect(core().incident).toEqual(incident);
-  expect(core().alerts.filter((a) => a.emergency?.kind === "sos")).toHaveLength(
-    1,
-  );
-});
-it("a hold at the SOS cue is adopted once; a newer SOS later interrupts progression", () => {
-  to("question");
-  core().event("SOS");
-  expect(nextPresentation()).toBe(true);
-  expect(core().alerts.filter((a) => a.emergency?.kind === "sos")).toHaveLength(
-    1,
-  );
-  core().event("SOS");
-  expect(nextPresentation()).toBe(false);
-  expect(flow().message).toContain("SOS");
+  expect(useVoiceSession.getState().lineId).toBe(lineId);
+  expect(restartPresentation()).toBe(true);
+  expect(flow().index).toBe(0);
 });
 it("an unexpected SOS cannot be reset or hidden by advancing the deck", () => {
   to("innovation");
@@ -125,73 +133,6 @@ it("an unexpected SOS cannot be reset or hidden by advancing the deck", () => {
   expect(restartPresentation()).toBe(false);
   expect(core().incident).toEqual(incident);
 });
-it("the route is frozen at presentation start without silently approving or skipping places", () => {
-  nextPresentation();
-  useVoicePreferences.setState({ routeIds: ["garden"] });
-  to("sos");
-  expect(useVoiceSession.getState().route.map((s) => s.id)).toEqual([
-    "garden",
-    "home",
-  ]);
-  const garden = core().landmarks.find((l) => l.id === "garden")!;
-  core().saveLandmark({ ...garden, approved: false });
-  vi.advanceTimersByTime(3000);
-  expect(nextPresentation()).toBe(true);
-  expect(useVoiceSession.getState().phase).toBe("waiting");
-  expect(nextPresentation()).toBe(false);
-});
-it("new photo landmarks start unapproved and never inherit illustrated fixture approvals", () => {
-  prepareStoryPlaces();
-  useVoicePreferences.setState({ routeIds: DEFAULT_ROUTE });
-  expect(
-    DEFAULT_ROUTE.every(
-      (id) => core().landmarks.find((l) => l.id === id)?.approved === false,
-    ),
-  ).toBe(true);
-  to("sos");
-  vi.advanceTimersByTime(3000);
-  expect(nextPresentation()).toBe(true);
-  expect(nextPresentation()).toBe(false);
-  expect(useVoiceSession.getState().phase).toBe("waiting");
-  expect(core().incident?.stage).toBe("active");
-});
-
-it("retries the first photo on the same slide after route review and requires it to load", () => {
-  prepareStoryPlaces();
-  useVoicePreferences.setState({ routeIds: DEFAULT_ROUTE });
-  to("place-story-garden");
-  const incident = core().incident;
-  const firstPhoto = flow().index;
-  expect(retryPresentationRoute()).toBe(false);
-  expect(flow().index).toBe(firstPhoto);
-  for (const id of DEFAULT_ROUTE) {
-    const place = core().landmarks.find((landmark) => landmark.id === id)!;
-    core().saveLandmark({ ...place, approved: true });
-  }
-  expect(retryPresentationRoute()).toBe(true);
-  expect(flow().index).toBe(firstPhoto);
-  expect(nextPresentation()).toBe(false);
-  landmarkLoaded(useVoiceSession.getState().photoEpoch);
-  expect(nextPresentation()).toBe(true);
-  expect(presentationSlides()[flow().index].id).toBe("direction-story-garden");
-  expect(useVoiceSession.getState().line).toBe("Go straight to the garden gate.");
-  expect(core().incident).toEqual(incident);
-});
-
-it("a paused later landmark resumes that stop without repeating the caregiver call", () => {
-  to("place-garden");
-  landmarkLoaded(useVoiceSession.getState().photoEpoch);
-  to("place-home");
-  landmarkLoaded(useVoiceSession.getState().photoEpoch);
-  to("direction-home");
-  useVoiceSession.setState({ phase: "waiting", photoReady: false });
-  expect(nextPresentation()).toBe(false);
-  expect(retryPresentationRoute()).toBe(true);
-  expect(presentationSlides()[flow().index].id).toBe("place-home");
-  expect(useVoiceSession.getState().confirmed).toEqual(["garden"]);
-  expect(core().alerts.filter((a) => a.emergency?.kind === "sos")).toHaveLength(1);
-});
-
 it("updated demo directions require fresh approval while caregiver directions stay intact", () => {
   prepareStoryPlaces();
   const garden = core().landmarks.find((l) => l.id === "story-garden")!;

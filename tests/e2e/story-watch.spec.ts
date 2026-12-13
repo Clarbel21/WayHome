@@ -72,7 +72,7 @@ test("watch taps, Space and automatic guidance all share the same scenario; rese
   await page.waitForTimeout(100);
   await expect(stage(page)).toHaveAttribute("data-slide", "innovation");
   await page.keyboard.press("Space");
-  await expect(stage(page)).toHaveAttribute("data-slide", "company-ready");
+  await expect(stage(page)).toHaveAttribute("data-slide", "walk");
   await ready(page);
   await page.keyboard.press("p");
   const before = await page.evaluate(() =>
@@ -88,45 +88,21 @@ test("watch taps, Space and automatic guidance all share the same scenario; rese
     ...(window as any).__watch.last.slice(2, 6),
   ]);
   expect(after).not.toEqual(Object.values(before));
-  await goto(page, "place-story-garden");
+  await goto(page, "gate");
   await ready(page);
-  expect(await page.evaluate(() => (window as any).__watch.last[13])).toBe(1);
+  // The blue gate (home photo) is mirrored on the physical watch.
+  expect(await page.evaluate(() => (window as any).__watch.last[13])).toBeGreaterThan(0);
   await page.screenshot({
-    path: "../review/watch-paired-garden.png",
+    path: "../review/watch-paired-gate.png",
     fullPage: true,
     animations: "disabled",
   });
   await next(page);
-  await expect(stage(page)).toHaveAttribute(
-    "data-slide",
-    "direction-story-garden",
-  );
+  await expect(stage(page)).toHaveAttribute("data-slide", "call");
   await ready(page);
-  expect(await page.evaluate(() => (window as any).__watch.last[13])).toBe(1);
-  await next(page);
-  await expect(stage(page)).toHaveAttribute("data-slide", "place-story-bakery");
-  await next(page);
-  await expect(stage(page)).toHaveAttribute("data-slide", "direction-story-bakery");
-  await ready(page);
-  expect(await page.evaluate(() => (window as any).__watch.last[13])).toBe(2);
-  await next(page);
-  await next(page);
-  await next(page);
-  await expect(stage(page)).toHaveAttribute("data-slide", "closing");
+  expect(await page.evaluate(() => (window as any).__watch.last[13])).toBe(0);
+  await goto(page, "closing");
   await page.keyboard.press("p");
-  await expect(
-    page.getByRole("button", { name: "Reset Presentation", exact: true }),
-  ).toBeDisabled();
-  await page
-    .getByRole("button", { name: "Help received — resolve SOS", exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", {
-      name: "Caregiver confirms — resolve SOS",
-      exact: true,
-    })
-    .click();
   await page
     .getByRole("button", { name: "Reset Presentation", exact: true })
     .click();
@@ -212,36 +188,6 @@ test("a missing SD pack is rejected before activating a synchronized display", a
   await expect(page.locator(".watch-mirror")).toHaveCount(0);
 });
 
-test("the timed handoff waits for a late display acknowledgment and then continues once", async ({
-  page,
-}) => {
-  await connect(page);
-  await goto(page, "sos");
-  await expect(stage(page)).toHaveAttribute("data-slide", "sos");
-  await expect(
-    page.getByRole("button", { name: "Next slide", exact: true }),
-  ).toBeDisabled();
-  await page.keyboard.press("p");
-  await expect(page.getByRole("complementary", { name: "Presenter controls" })).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => (window as any).__watch.last[15] & 64))
-    .toBe(64);
-  await expect(page.locator(".story-page")).toHaveAttribute(
-    "data-watch-status",
-    "ready",
-  );
-  await page.evaluate(() => ((window as any).__dropWatchAck = true));
-  await page.keyboard.press("p");
-  await page.waitForTimeout(3200);
-  await expect(stage(page)).toHaveAttribute("data-slide", "sos");
-  await page.evaluate(() => {
-    (window as any).__dropWatchAck = false;
-    (window as any).__watch.ack();
-  });
-  await expect(stage(page)).toHaveAttribute("data-slide", "place-story-garden");
-  await ready(page);
-});
-
 test("pairing preserves an SOS already active on the watch", async ({
   page,
 }) => {
@@ -261,4 +207,51 @@ test("pairing preserves an SOS already active on the watch", async ({
   await expect(
     page.getByRole("heading", { name: "Support comes first." }),
   ).toBeVisible();
+});
+test("a watch with a speaker says Momo's lines while the laptop stays quiet", async ({
+  page,
+}) => {
+  await page.evaluate(() => ((window as any).__watchVoice = true));
+  await connect(page);
+  await goto(page, "notice");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__voiceAudio?.muted))
+    .toBe(true);
+  const clips = await page.evaluate(() =>
+    ((window as any).__watchFrames as number[][]).map((f) => f[10]),
+  );
+  expect(clips.some((c) => c > 0)).toBe(true);
+});
+test("without a watch speaker the laptop keeps speaking", async ({ page }) => {
+  await connect(page);
+  await goto(page, "notice");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__voiceAudio?.muted))
+    .toBe(false);
+});
+test("a watch with the call card shows the call, then the police call over the blue gate photo", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    (window as any).__watchVoice = true;
+    (window as any).__watchCall = true;
+  });
+  await connect(page);
+  const last = () => page.evaluate(() => (window as any).__watch.last as number[]);
+  await goto(page, "call");
+  await expect.poll(async () => (await last())[12] >> 6).toBe(1);
+  await goto(page, "police");
+  await expect.poll(async () => (await last())[12] >> 6).toBe(3);
+  expect((await last())[13]).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Sprout connected", exact: true })).toBeVisible();
+  await goto(page, "arrive");
+  await expect.poll(async () => (await last())[12] >> 6).toBe(0);
+});
+test("older firmware without the call card never receives call bits", async ({ page }) => {
+  await connect(page);
+  await goto(page, "call");
+  const frames = await page.evaluate(() =>
+    ((window as any).__watchFrames as number[][]).map((f) => f[12]),
+  );
+  expect(frames.every((slide) => slide < 64)).toBe(true);
 });

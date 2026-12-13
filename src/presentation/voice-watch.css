@@ -244,3 +244,60 @@ html .story-page .story-device > .story-side-sos {
 .voice-route-blocked {
   color: #8f4a43;
 }
+.voice-watch-call {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 24px;
+  background: #0f231bcc;
+  box-shadow: 0 8px 24px #04100b55;
+  color: #eef2e2;
+}
+.voice-watch-call-icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #5fae63;
+  color: white;
+}
+.voice-watch-call strong {
+  font-size: 17px;
+  line-height: 1.2;
+}
+.voice-watch-call small {
+  font-size: 13px;
+  color: #c4d1b8;
+}
+.voice-watch-call.is-ringing .voice-watch-call-icon {
+  animation: voice-watch-ring 1s ease-in-out infinite;
+}
+.voice-watch-call.is-police .voice-watch-call-icon {
+  background: #c2544a;
+}
+.voice-watch-call img {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 74px;
+  margin-top: 10px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+@keyframes voice-watch-ring {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(14deg); }
+  60% { transform: rotate(-8deg); }
+}
+.reduce-motion .voice-watch-call-icon {
+  animation: none !important;
+}

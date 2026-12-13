@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { useStore } from "../store";
 import { useVoiceSession, currentLandmark, showingLandmarkPhoto } from "./voiceModel";
 import { useMouthMotion } from "./lipSync";
+import { useWatchVoice } from "./recordedSpeech";
 import {
   usePresentation,
   nextPresentation,
@@ -16,6 +17,8 @@ import {
   WATCH_SOS,
   SHAPES,
   WatchFlag,
+  WATCH_VOICE_CAPABLE,
+  WATCH_CALL_CAPABLE,
   encodeFrame,
   decodeWatchEvent,
   newerSequence,
@@ -34,6 +37,11 @@ export const useWatchLink = create<{
   pixels: null,
   slide: null,
 }));
+/** Hand Momo's voice back to the laptop (only notifies on a real change). */
+const laptopSpeaks = () => {
+  if (useWatchVoice.getState().watchSpeaks)
+    useWatchVoice.setState({ watchSpeaks: false });
+};
 const randomSession = () => {
   const b = new Uint32Array(1);
   crypto.getRandomValues(b);
@@ -56,6 +64,8 @@ export class PresentationWatchLink {
   private sentAt = 0;
   private lastPacket = "";
   private acknowledgedAt = 0;
+  private voiceCapable = false;
+  private callCapable = false;
   private stopListeners: (() => void)[] = [];
   private timer: ReturnType<typeof setInterval> | undefined;
   private inputEnabled = true;
@@ -67,6 +77,7 @@ export class PresentationWatchLink {
       useStore.subscribe(update),
       useVoiceSession.subscribe(update),
       useMouthMotion.subscribe(update),
+      useWatchVoice.subscribe(update),
       usePresentation.subscribe(update),
       useTheatre.subscribe(update),
       setPresentationGuard(() => this.canAdvance()),
@@ -144,6 +155,15 @@ export class PresentationWatchLink {
         });
       }
     }
+    // The staged call card (firmware that supports it); during the police
+    // call the watch shows the location photo that was sent (the blue gate).
+    const theatreCall = useTheatre.getState().call;
+    const call =
+      this.callCapable && !interrupted
+        ? { none: 0, ringing: 1, connected: 2, police: 3 }[theatreCall]
+        : 0;
+    if (call === 3 && !visual)
+      visual = watchPack.photos.find((p) => p.id === "story-home")?.visual ?? 0;
     const motion = useMouthMotion.getState();
     const mouth =
       motion.active && !(flags & WatchFlag.Reduced)
@@ -155,12 +175,17 @@ export class PresentationWatchLink {
       if (transform !== "none" && new DOMMatrixReadOnly(transform).m22 < 0.5)
         flags |= WatchFlag.Blink;
     }
+    const voice = useWatchVoice.getState();
     return {
       slide: flow.index,
       visual,
       mouth,
       flags,
       packId: watchPack.packId,
+      // Only one speaker at a time: while the laptop speaks, the watch is quiet.
+      clip: voice.watchSpeaks ? voice.clip : 0,
+      voiceToken: voice.token,
+      call,
     };
   }
   update() {
@@ -178,6 +203,7 @@ export class PresentationWatchLink {
     const key = JSON.stringify([
       f.slide,
       f.visual,
+      f.call,
       f.flags & ~WatchFlag.Blink,
       useVoiceSession.getState().photoEpoch,
       useVoiceSession.getState().phase,
@@ -200,13 +226,18 @@ export class PresentationWatchLink {
     }
     if (
       this.acknowledgedAt &&
-      Date.now() - this.acknowledgedAt > 3000 &&
+      // Loading a photo from the SD card while a line plays can take a few
+      // seconds, so allow 6 s before calling the watch lost.
+      Date.now() - this.acknowledgedAt > 6000 &&
       useWatchLink.getState().status !== "lost"
-    )
+    ) {
       useWatchLink.setState({
         status: "lost",
         message: "The watch stopped responding. Reconnect before advancing.",
       });
+      // The watch stopped answering: the laptop speaks the next lines.
+      laptopSpeaks();
+    }
   }
   private async pump() {
     if (this.busy || !this.characteristic) return;
@@ -227,6 +258,7 @@ export class PresentationWatchLink {
         );
       }
     } catch {
+      if (generation === this.generation) laptopSpeaks();
       if (generation === this.generation)
         useWatchLink.setState({
           status: "lost",
@@ -267,6 +299,12 @@ export class PresentationWatchLink {
       if (event.visual !== frame.visual) return;
       this.acknowledged = frame.revision;
       this.acknowledgedAt = Date.now();
+      // A short hiccup (for example while the watch loads a photo from SD)
+      // hands the voice to the laptop; once the watch answers again it takes
+      // the voice back, so the two never speak over each other for long.
+      // clip 0: the line the laptop already started is not repeated.
+      if (this.voiceCapable && !useWatchVoice.getState().watchSpeaks)
+        useWatchVoice.setState({ watchSpeaks: true, clip: 0 });
       const applied = {
         ...frame,
         mouth: event.pose & 15,
@@ -341,6 +379,7 @@ export class PresentationWatchLink {
       device.addEventListener("gattserverdisconnected", () => {
         if (generation === this.generation) {
           this.characteristic = null;
+          laptopSpeaks();
           useWatchLink.setState({
             status: "lost",
             message: "Watch disconnected. Reconnect before advancing.",
@@ -395,6 +434,10 @@ export class PresentationWatchLink {
             "SOS",
             "Presentation watch reports an active SOS on connection",
           );
+      // Firmware with a speaker voice says the lines; the laptop goes quiet.
+      this.voiceCapable = (capability.pose & WATCH_VOICE_CAPABLE) !== 0;
+      this.callCapable = (capability.pose & WATCH_CALL_CAPABLE) !== 0;
+      useWatchVoice.setState({ watchSpeaks: this.voiceCapable });
       this.active = true;
       this.run = -1;
       this.key = "";
@@ -417,6 +460,7 @@ export class PresentationWatchLink {
   }
   async disconnect() {
     ++this.generation;
+    laptopSpeaks();
     const chr = this.characteristic,
       frame = this.desired;
     this.active = false;

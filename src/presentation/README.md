@@ -109,7 +109,7 @@ The watch and website can each advance the same story. **Reset Presentation**
 creates a fresh shared session, after independent resolution of an active SOS.
 Stale/duplicate presses, missing SD files, version mismatches and disconnected
 watch acknowledgments block hardware progression. The timed SOS handoff waits
-for the display acknowledgment. Audio remains on the laptop.
+for the display acknowledgment. A watch with the voice SD files speaks the lines; otherwise the laptop does.
 
 `npm run watch:media` exports native assets from the running local story. Rebuild
 firmware whenever its pack changes, then `npm run watch:package -- /path/to/app.bin`.

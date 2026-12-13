@@ -10,5 +10,5 @@ reset and links to the interactive stage, caregiver and product overview.
 
 The prepared physical-watch firmware mirrors preset scenes through a separate
 BLE channel. It compiles and browser simulations pass; installation and actual
-hardware testing remain required. Audio stays on the laptop. All pulse, location,
+hardware testing remain required. A paired watch with the voice SD files speaks Momo's lines itself. All pulse, location,
 caregiver calls and emergency actions in the presentation are staged.

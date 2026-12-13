@@ -30,7 +30,7 @@ export async function installWatchHarness(
         b[12] = f[13] || 0;
         b[13] = status;
         v.setUint32(14, packId, true);
-        b[18] = f[12] || 0;
+        b[18] = (f[12] || 0) & 63; // firmware echoes the slide without the call bits
         b[19] = (f[14] || 0) | (f[15] & 16 ? 16 : 0);
         return new DataView(b.buffer);
       };
@@ -47,7 +47,12 @@ export async function installWatchHarness(
           b[0] = 1;
           b[1] = 128;
           b[13] = options.missing ? 1 : 0;
-          b[19] = options.activeSos ? 128 : 0;
+          // window.__watchVoice: firmware that speaks the recorded lines.
+          // window.__watchCall: firmware that shows the staged call card.
+          b[19] =
+            (options.activeSos ? 128 : 0) |
+            (w.__watchVoice ? 32 : 0) |
+            (w.__watchCall ? 16 : 0);
           v.setUint32(14, packId, true);
           return v;
         }
