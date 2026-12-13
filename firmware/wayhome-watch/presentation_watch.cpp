@@ -19,7 +19,7 @@ portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 Frame incoming,current;bool pending=false;
 bool enabled=false,mediaReady=false,lost=false,localSosPending=false,waiting=false;
 uint32_t lastFrameAt=0,pressAt=0,localSosRevision=0;bool pressing=false,holdSent=false;
-uint16_t sequence=0;uint8_t status=1,retiredIndex=0;uint32_t retired[8]={};
+uint16_t sequence=0;uint8_t status=1,retiredIndex=0,spokenClip=0,spokenToken=0;uint32_t retired[8]={};
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
 lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr;
 lv_image_dsc_t descriptor={};
@@ -42,7 +42,7 @@ void prepare(){
  mediaReady=true;status=0;
 }
 void send(uint8_t type){if(!channel)return;uint8_t bytes[20];Frame f=current;f.pack=PRESENTATION_PACK;
- const uint8_t pose=type==128?(watch.sosActive?128:0)|(localSosPending?64:0):(current.mouth&15)|((current.flags&BLINK)?16:0);
+ const uint8_t pose=type==128?(watch.sosActive?128:0)|(localSosPending?64:0)|VOICE_CAPABLE:(current.mouth&15)|((current.flags&BLINK)?16:0);
  if(type==128 && (!enabled||lost||!watch.bleConnected)){f.session=0;f.revision=0;}
  event(bytes,type,f,sequence,status,pose);channel->setValue(bytes,sizeof(bytes));if(type!=128 && watch.bleConnected)channel->notify();
 }
@@ -116,10 +116,20 @@ bool tick(){
   if(localSosPending&&(!(f.flags&URGENT)||(!newSession&&!revisionAtLeast(f.revision,localSosRevision+1)))){if(enabled)send(129);return enabled;}
   if(newSession){if(current.session)retired[retiredIndex++%8]=current.session;sequence=0;waiting=false;lastVisual=-1;}
   if(f.revision!=current.revision)waiting=false;
+  const bool wasEnabled=enabled&&!newSession;
   current=f;enabled=true;lost=false;lastFrameAt=millis();
   if(current.flags&URGENT){watch.sosActive=true;localSosPending=false;}
   else if((current.flags&CLEAR)&&!localSosPending)watch.sosActive=false;
-  audio::stopAll();draw();send(129);
+  // Momo speaks the website's recorded line from the SD card
+  // (/wayhome/voice/pres-NN.wav). Mouth poses keep arriving from the website's
+  // playback clock, so face and voice stay together. Only a new line (or a
+  // stop) touches the speaker; mouth-only frames leave it playing.
+  if(!wasEnabled||current.clip!=spokenClip||current.voiceToken!=spokenToken){
+   spokenClip=current.clip;spokenToken=current.voiceToken;
+   if(!wasEnabled||!current.clip)audio::stopAll();
+   if(current.clip){char name[12];snprintf(name,sizeof(name),"pres-%02u",unsigned(current.clip-1));audio::say(name);}
+  }
+  draw();send(129);
  }
  if(!enabled)return false;
  if(watch.sosActive&&!(current.flags&URGENT)&&!localSosPending){localSosPending=true;localSosRevision=current.revision;current.visual=0;current.flags|=WORRIED|URGENT|BLOCKED;lastVisual=-1;draw();}

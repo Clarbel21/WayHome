@@ -7,6 +7,8 @@ import {
   recordedClips,
   clipForLine,
   RECORDED_VOICE,
+  useWatchVoice,
+  watchClipName,
 } from "../src/presentation/recordedSpeech";
 import { mouthShapeAt, mouthPose, posePath } from "../src/presentation/lipSync";
 it("every stage line has a real bundled Jenny recording with ordered audio-derived lip cues", () => {
@@ -60,4 +62,11 @@ it("all default route dialogue is recorded and speaks without demo disclaimers",
     );
     expect(clipForLine(line), line).toBeTruthy();
   }
+});
+
+it("names a watch clip for every recorded line, starting silent", () => {
+  expect(useWatchVoice.getState()).toMatchObject({ clip: 0, watchSpeaks: false });
+  expect(watchClipName(0)).toBe("pres-00");
+  expect(watchClipName(recordedClips.length - 1)).toBe(`pres-${recordedClips.length - 1}`);
+  expect(recordedClips.length).toBeLessThan(255); // fits the one-byte clip field
 });

@@ -47,7 +47,8 @@ export async function installWatchHarness(
           b[0] = 1;
           b[1] = 128;
           b[13] = options.missing ? 1 : 0;
-          b[19] = options.activeSos ? 128 : 0;
+          // window.__watchVoice: firmware that speaks the recorded lines.
+          b[19] = (options.activeSos ? 128 : 0) | (w.__watchVoice ? 32 : 0);
           v.setUint32(14, packId, true);
           return v;
         }

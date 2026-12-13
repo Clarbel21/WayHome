@@ -262,3 +262,24 @@ test("pairing preserves an SOS already active on the watch", async ({
     page.getByRole("heading", { name: "Support comes first." }),
   ).toBeVisible();
 });
+test("a watch with a speaker says Momo's lines while the laptop stays quiet", async ({
+  page,
+}) => {
+  await page.evaluate(() => ((window as any).__watchVoice = true));
+  await connect(page);
+  await goto(page, "hello");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__voiceAudio?.muted))
+    .toBe(true);
+  const clips = await page.evaluate(() =>
+    ((window as any).__watchFrames as number[][]).map((f) => f[10]),
+  );
+  expect(clips.some((c) => c > 0)).toBe(true);
+});
+test("without a watch speaker the laptop keeps speaking", async ({ page }) => {
+  await connect(page);
+  await goto(page, "hello");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__voiceAudio?.muted))
+    .toBe(false);
+});

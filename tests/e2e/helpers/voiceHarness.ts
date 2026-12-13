@@ -33,6 +33,7 @@ export async function installVoiceHarness(page: Page) {
       duration = 6;
       paused = true;
       preload = "";
+      muted = false;
       onplaying: (() => void) | null = null;
       onended: (() => void) | null = null;
       onerror: (() => void) | null = null;

@@ -69,3 +69,46 @@ it("the actual native protocol header compiles and rejects stale/corrupt packets
   }
   // CI can start the compiler cold while other test files run in parallel.
 }, 30_000);
+it("frames carry the recorded line the watch should speak", () => {
+  const bytes = encodeFrame({
+    session: 1,
+    revision: 2,
+    slide: 3,
+    visual: 0,
+    mouth: 4,
+    flags: 0,
+    packId: watchPack.packId,
+    clip: 12,
+    voiceToken: 255,
+  });
+  expect(bytes[10]).toBe(12);
+  expect(bytes[11]).toBe(255);
+  const silent = encodeFrame({
+    session: 1,
+    revision: 2,
+    slide: 3,
+    visual: 0,
+    mouth: 4,
+    flags: 0,
+    packId: watchPack.packId,
+  });
+  expect([silent[10], silent[11]]).toEqual([0, 0]);
+});
+it("the native decoder reads the voice bytes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wayhome-voice-"));
+  try {
+    const header = new URL(
+      "../firmware/wayhome-watch/presentation_protocol.h",
+      import.meta.url,
+    ).pathname;
+    const program = `#include "${header}"\n#include <cassert>\nint main(){using namespace presentation_protocol; uint8_t b[20]={1,1};put32(b+2,100);put32(b+6,9);put32(b+16,42);b[10]=49;b[11]=7;Frame f;assert(decode(b,20,42,f));assert(f.clip==49&&f.voiceToken==7);return 0;}`;
+    execFileSync(
+      "clang++",
+      ["-std=c++17", "-x", "c++", "-", "-o", join(dir, "check")],
+      { input: program, timeout: 20_000 },
+    );
+    execFileSync(join(dir, "check"), { timeout: 5_000 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30_000);
