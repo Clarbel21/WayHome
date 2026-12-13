@@ -44,6 +44,7 @@ import {
   presentationNextCue,
 } from "./presentationFlow";
 import { hangingCord, cordPath } from "./necklace";
+import { CallCard } from "./CallCard";
 import "./presentation.css";
 import "./voice-watch.css";
 import "./journey.css";
@@ -493,18 +494,8 @@ export function StoryPresentation() {
                 Retry this landmark
               </button>
             )}
-            {!interrupted && routeNeedsReview &&
-              (current.id === "innovation" || current.id === "question") && (
-                <button type="button" className="journey-review" onClick={openRouteReview}>
-                  Review demo route
-                </button>
-              )}
-            {theatre.call !== "none" && (
-              <span className="sr-only journey-call" role="status">
-                {theatre.call === "ringing"
-                  ? "Simulated caregiver call requested"
-                  : "Simulated caregiver support connected"}
-              </span>
+            {theatre.call !== "none" && !interrupted && (
+              <CallCard state={theatre.call} />
             )}
             {(flow.message || theatre.error || voice.blocked) &&
               !interrupted && (

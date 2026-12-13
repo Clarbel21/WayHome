@@ -8,6 +8,7 @@ import {
   useVoicePreferences,
   useVoiceSession,
 } from "./voiceModel";
+import { playScriptCue, type ScriptCueId } from "./scriptStory";
 import {
   startTheatre,
   advanceTheatre,
@@ -19,7 +20,9 @@ export interface PresentationSlide {
   id: string;
   title: [string, string];
   body: string;
-  action: "none" | "companionship" | "help" | "cue";
+  action: "none" | "companionship" | "help" | "cue" | "script";
+  /** Stage script cue (action "script"). */
+  cue?: ScriptCueId;
   chapter: "idea" | "company" | "boundary" | "support" | "closing";
   layout: "overview" | "chapter" | "scene";
   eyebrow: string;
@@ -42,7 +45,17 @@ const slide = (
   eyebrow: "",
   ...extra,
 });
-export function buildPresentation(routeIds: string[]): PresentationSlide[] {
+// The route argument is kept for the presenter's route tools; the stage
+// script itself always uses the blue gate (scriptStory.ts).
+export function buildPresentation(_routeIds: string[] = []): PresentationSlide[] {
+  const scene = (
+    id: ScriptCueId,
+    title: [string, string],
+    body: string,
+    chapter: PresentationSlide["chapter"],
+    eyebrow: string,
+    layout: PresentationSlide["layout"] = "scene",
+  ) => slide(id, title, body, "script", chapter, { cue: id, eyebrow, layout });
   return [
     slide(
       "promise",
@@ -68,80 +81,19 @@ export function buildPresentation(routeIds: string[]): PresentationSlide[] {
       "idea",
       { layout: "overview", eyebrow: "Our innovation" },
     ),
-    slide(
-      "company-ready",
-      ["Casual", "Chatting."],
-      "She presses the side button when she wants company.",
-      "companionship",
-      "company",
-      { layout: "chapter", eyebrow: "Scenario 01" },
-    ),
-    slide(
-      "hello",
-      ["Someone to", "talk to."],
-      "One press starts a conversation.",
-      "cue",
-      "company",
-      { eyebrow: "Casual Chatting" },
-    ),
-    slide(
-      "conversation",
-      ["A calmer", "moment."],
-      "A steady heartbeat and a walk in her familiar area.",
-      "cue",
-      "company",
-      { eyebrow: "Casual Chatting" },
-    ),
-    slide(
-      "walk",
-      ["Leaving", "the Zone."],
-      "Sprout notices a simulated safe-zone exit and checks in automatically.",
-      "help",
-      "boundary",
-      { layout: "chapter", eyebrow: "Scenario 02" },
-    ),
-    slide(
-      "question",
-      ["Help is", "close by."],
-      "A simulated pattern of repeated movement prompts a check-in.",
-      "cue",
-      "support",
-      { layout: "chapter", eyebrow: "Scenario 03 / Help & the Way Home" },
-    ),
-    slide(
-      "sos",
-      ["Family", "alerted."],
-      "Her three-second SOS hold starts a simulated caregiver call.",
-      "cue",
-      "support",
-      { eyebrow: "Help & the Way Home" },
-    ),
-    ...routeIds.flatMap((id, i) => [
-      {
-        ...slide(
-          `place-${id}`,
-          ["Do you see", "this place?"],
-          "Press when you recognize it.",
-          "cue",
-          "support",
-          { eyebrow: `The way home / ${String(i + 1).padStart(2, "0")}` },
-        ),
-        landmarkId: id,
-      },
-      slide(
-        `direction-${id}`,
-        ["One step", "closer."],
-        "Press again when you arrive.",
-        "cue",
-        "support",
-        { eyebrow: "The way home" },
-      ),
-    ]),
+    scene("walk", ["The usual", "walk."], "She walks Biscuit and shows a friend her son's photo.", "company", "Scene 01", "chapter"),
+    scene("notice", ["Momo notices", "a change."], "She passes the same corner twice. Her son's phone: “Mum may be lost.”", "boundary", "Scene 02", "chapter"),
+    scene("offer", ["Help getting", "home?"], "Momo checks in and offers to guide her home.", "boundary", "Momo notices a change"),
+    scene("gate", ["Walk to the", "blue gate."], "A familiar photo and one simple direction.", "support", "Guide me home"),
+    scene("call", ["A health", "emergency."], "Dizzy at the blue gate, she calls her son.", "support", "Scene 03", "chapter"),
+    scene("ambulance", ["Her son", "sends help."], "He knows where she is and calls an ambulance.", "support", "A health emergency"),
+    scene("arrive", ["Help", "arrives."], "A police officer finds her by the blue gate.", "support", "A health emergency"),
+    scene("home", ["Back", "at home."], "She opens Game and picks her park.", "closing", "Scene 04", "chapter"),
     slide(
       "closing",
       ["Home, with", "support."],
       "Her caregiver stays connected.",
-      "cue",
+      "none",
       "closing",
       { layout: "overview", eyebrow: "WayHome" },
     ),
@@ -257,19 +209,18 @@ export function presentationNextCue(
 ) {
   if (!next) return null;
   if (reviewing) return "Continue to where you left off.";
-  if (next.id === "hello") return "Next starts the conversation.";
-  if (next.id === "walk") return "Next shows the automatic safe-zone alert.";
-  if (next.id === "question")
-    return "Next shows the automatic movement check-in.";
-  if (next.id === "sos") return "Next stages the three-second SOS hold.";
-  if (current.id === "sos")
-    return "The first photo appears after the caregiver answers.";
-  if (current.landmarkId) return "Next confirms she sees this place.";
-  if (current.id.startsWith("direction-"))
-    return "Next confirms she has arrived at this place.";
-  return null;
+  const hints: Partial<Record<string, string>> = {
+    walk: "Next starts the usual walk.",
+    notice: "Next: the watch buzzes and Momo asks “Are you okay?”",
+    offer: "Next: Momo offers to guide her home.",
+    gate: "Next shows the blue gate and the direction.",
+    call: "Next: she calls her son.",
+    ambulance: "Next: her son calls an ambulance.",
+    arrive: "Next: help arrives.",
+    home: "Next: back at home.",
+  };
+  return hints[next.id] ?? null;
 }
-
 export function nextPresentation() {
   const state = usePresentation.getState();
   const slides = presentationSlides();
@@ -299,6 +250,7 @@ export function nextPresentation() {
     });
     okay = startTheatre("help") && advanceTheatre();
   } else if (next.action === "cue") okay = advanceTheatre();
+  else if (next.action === "script" && next.cue) okay = playScriptCue(next.cue);
   if (!okay) {
     usePresentation.setState({
       message:

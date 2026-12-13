@@ -19,8 +19,9 @@ it("every stage line has a real bundled Jenny recording with ordered audio-deriv
     const file = new URL(`../public/story/voice/${clip.file}`, import.meta.url);
     expect(existsSync(file)).toBe(true);
     expect(statSync(file).size).toBeGreaterThan(1000);
-    expect(clip.duration).toBeGreaterThan(1);
-    expect(clip.mouthCues.length).toBeGreaterThan(5);
+    // “Are you okay?” is under a second long.
+    expect(clip.duration).toBeGreaterThan(0.5);
+    expect(clip.mouthCues.length).toBeGreaterThan(2);
     let end = 0;
     for (const cue of clip.mouthCues) {
       expect(cue.start).toBeGreaterThanOrEqual(end - 0.001);

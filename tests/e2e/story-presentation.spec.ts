@@ -42,7 +42,7 @@ test("the audience starts with one clean path, an original live device and no re
     animations: "disabled",
   });
 });
-test("Space traverses product slides before starting companionship and nothing auto-advances", async ({
+test("Space traverses product slides before the usual walk and nothing auto-advances", async ({
   page,
 }) => {
   await page.clock.install();
@@ -51,39 +51,30 @@ test("Space traverses product slides before starting companionship and nothing a
   await page.clock.runFor(60000);
   await expect(slide(page)).toHaveAttribute("data-slide", "innovation");
   await forward(page, 1);
-  await expect(slide(page)).toHaveAttribute("data-slide", "company-ready");
+  await expect(slide(page)).toHaveAttribute("data-slide", "walk");
   await forward(page, 1);
   await expect(page.locator(".voice-watch")).toHaveAttribute(
     "data-phase",
-    "chat",
+    "check-in",
   );
   expect(await page.evaluate(() => (window as any).__micStarts || 0)).toBe(0);
 });
-test("the website surfaces route review and explains the next three scenario cues", async ({
+test("the website explains the next script cue without any route approval", async ({
   page,
 }) => {
   const next = page.getByRole("button", { name: "Next slide", exact: true });
   await next.click();
   await next.click();
-  await page.getByRole("button", { name: "Review demo route", exact: true }).click();
-  await expect(page.getByText("Review the three photo landmarks", { exact: true })).toBeFocused();
-  for (const place of ["Community garden", "Neighborhood bakery", "Home"])
-    await page.getByLabel(`Approve ${place} for navigation`, { exact: true }).check();
-  await page.getByRole("button", { name: "Close presenter settings", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Review demo route", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Next starts the usual walk.", { exact: true })).toBeVisible();
   await next.click();
-  await expect(page.getByText("Next starts the conversation.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Next: the watch buzzes and Momo asks “Are you okay?”", { exact: true })).toBeVisible();
   await next.click();
   await next.click();
-  await expect(page.getByText("Next shows the automatic safe-zone alert.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Next shows the blue gate and the direction.", { exact: true })).toBeVisible();
   await next.click();
-  await expect(page.getByText("Next shows the automatic movement check-in.", { exact: true })).toBeVisible();
-  await next.click();
-  await expect(page.getByText("Next stages the three-second SOS hold.", { exact: true })).toBeVisible();
-  await next.click();
-  await expect(next).toBeDisabled();
-  await expect(slide(page)).toHaveAttribute("data-slide", "place-story-garden");
-  await expect(page.getByText("Next confirms she sees this place.", { exact: true })).toBeVisible();
+  await expect(slide(page)).toHaveAttribute("data-slide", "gate");
+  await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
+  await expect(next).toBeEnabled();
 });
 test("Watch and Necklace preserve the same state and actual attachment observations", async ({
   page,
@@ -138,10 +129,11 @@ test("P opens operator tools while the audience view stays short; route selectio
 test("Back only reviews slides and does not rewind a watch interaction", async ({
   page,
 }) => {
-  await forward(page, 4);
+  await forward(page, 5);
   const line = await page.locator(".voice-watch .sr-only").textContent();
+  expect(line).toBe("It's almost dinner time. Would you like help getting home?");
   await page.keyboard.press("ArrowLeft");
-  await expect(slide(page)).toHaveAttribute("data-slide", "company-ready");
+  await expect(slide(page)).toHaveAttribute("data-slide", "notice");
   await forward(page, 1);
   expect(await page.locator(".voice-watch .sr-only").textContent()).toBe(line);
 });
@@ -207,9 +199,10 @@ for (const width of [390, 320])
 for (const id of [
   "approach",
   "innovation",
-  "company-ready",
   "walk",
-  "question",
+  "notice",
+  "call",
+  "home",
 ]) {
   test(`structured layout ${id} fits the projector`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

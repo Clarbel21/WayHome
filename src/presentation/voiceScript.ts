@@ -15,6 +15,10 @@ export const stageLines = {
   concern:
     "I'm noticing a change in your heartbeat and the way you're moving, so let's pause while you get your bearings, and if you'd like me to call your caregiver, just hold the side button.",
   sos: "Calling your caregiver.",
+  // Stage script v3 (docs/scripts/stage-script-v3.md): Momo's only lines.
+  okay: "Are you okay?",
+  dinner: "It's almost dinner time. Would you like help getting home?",
+  blueGate: "Walk to the blue gate, then turn left.",
   connected:
     "I've reached your caregiver, and I'll stay with you while we look for a familiar place to head towards together.",
 } as const;

@@ -25,7 +25,7 @@ interface TheatreState {
   actor: string;
   error: string;
   complete: boolean;
-  call: "none" | "ringing" | "connected";
+  call: "none" | "ringing" | "connected" | "ambulance";
   incident: { id: string; revision: number } | null;
 }
 export const useTheatre = create<TheatreState>(() => ({
