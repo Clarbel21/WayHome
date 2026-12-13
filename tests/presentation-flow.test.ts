@@ -56,7 +56,7 @@ function to(id: string) {
 it("follows the stage script: three product slides, four scenes, one closing", () => {
   expect(presentationSlides().map((s) => s.id)).toEqual([
     "promise", "approach", "innovation",
-    "walk", "notice", "offer", "gate", "call", "ambulance", "arrive", "home",
+    "walk", "notice", "offer", "garden", "bakery", "gate", "call", "police", "arrive", "home",
     "closing",
   ]);
   expect(presentationSlides().every((s) => s.body.length < 85)).toBe(true);
@@ -64,7 +64,7 @@ it("follows the stage script: three product slides, four scenes, one closing", (
     "Scene 01", "Scene 02", "Scene 03", "Scene 04",
   ]);
 });
-it("Momo says only the script's three lines, and the watch shows the blue gate", () => {
+it("Momo follows the script and the Guide Home route: garden, bakery, then the blue gate", () => {
   prepareStoryPlaces();
   const spoken: string[] = [];
   const stop = useVoiceSession.subscribe((v, old) => {
@@ -75,6 +75,11 @@ it("Momo says only the script's three lines, and the watch shows the blue gate",
   expect(useCaregiverPopups.getState().popups[0]?.title).toBe("Mum may be lost");
   to("offer");
   expect(useVoiceSession.getState().line).toBe(stageLines.dinner);
+  to("garden");
+  expect(currentLandmark()?.id).toBe("story-garden");
+  expect(showingLandmarkPhoto(useVoiceSession.getState())).toBe(true);
+  to("bakery");
+  expect(currentLandmark()?.id).toBe("story-bakery");
   to("gate");
   const v = useVoiceSession.getState();
   expect(v.line).toBe(stageLines.blueGate);
@@ -82,9 +87,16 @@ it("Momo says only the script's three lines, and the watch shows the blue gate",
   expect(currentLandmark()?.id).toBe("story-home");
   to("closing");
   stop();
-  expect(spoken).toEqual([stageLines.okay, stageLines.dinner, stageLines.blueGate]);
+  expect(spoken).toEqual([
+    stageLines.okay,
+    stageLines.dinner,
+    "Go straight to the garden gate.",
+    "Turn left toward the bakery.",
+    stageLines.blueGate,
+    stageLines.police,
+  ]);
 });
-it("the call, ambulance and help are staged on the son's phone without an SOS", () => {
+it("the call, police and help are staged on the son's phone without an SOS", () => {
   vi.useFakeTimers();
   to("call");
   expect(useTheatre.getState().call).toBe("ringing");
@@ -92,9 +104,10 @@ it("the call, ambulance and help are staged on the son's phone without an SOS", 
   vi.advanceTimersByTime(RING_ANSWER_MS);
   expect(useTheatre.getState().call).toBe("connected");
   vi.useRealTimers();
-  to("ambulance");
-  expect(useTheatre.getState().call).toBe("ambulance");
-  expect(core().alerts[0].title).toContain("Ambulance called");
+  to("police");
+  expect(useTheatre.getState().call).toBe("police");
+  expect(useVoiceSession.getState().line).toBe(stageLines.police);
+  expect(core().alerts[0].title).toContain("Police called");
   to("arrive");
   expect(useTheatre.getState().call).toBe("none");
   to("closing");

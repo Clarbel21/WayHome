@@ -17,7 +17,7 @@ async function to(p: Page, id: string) {
   }
   await expect(stage(p)).toHaveAttribute("data-slide", id);
 }
-test("the four scenes of the stage script play in order with only Momo's three lines", async ({
+test("the four scenes of the stage script play in order with Momo's lines and the Guide Home route", async ({
   page,
 }) => {
   await to(page, "walk");
@@ -39,8 +39,13 @@ test("the four scenes of the stage script play in order with only Momo's three l
   const call = page.locator(".journey-call-card");
   await expect(call).toContainText("Calling Sam…");
   await expect(call).toContainText("On a call with Sam", { timeout: 7000 });
-  await to(page, "ambulance");
-  await expect(call).toContainText("Sam is calling an ambulance");
+  await expect(page.locator(".voice-watch-call")).toContainText("Sam");
+  await to(page, "police");
+  await expect(call).toContainText("Sam is calling the police");
+  await expect(said(page)).toHaveText(
+    "Sam is calling the police for you. Stay by the blue gate. Help is coming.",
+  );
+  await expect(page.locator(".voice-watch-call img")).toBeVisible();
   await to(page, "home");
   await expect(said(page)).toHaveText("");
   await to(page, "closing");
@@ -52,7 +57,7 @@ test("the four scenes of the stage script play in order with only Momo's three l
   expect(core.incident).toBeNull();
   expect(core.mode).toBe("NORMAL");
   expect(core.alerts.some((t) => t.includes("Mum may be lost"))).toBe(true);
-  expect(core.alerts.some((t) => t.includes("Ambulance called"))).toBe(true);
+  expect(core.alerts.some((t) => t.includes("Police called"))).toBe(true);
 });
 test("presenter notes carry the actors' lines for each cue", async ({ page }) => {
   await to(page, "offer");

@@ -8,6 +8,33 @@ import {
 import { useStore } from "../store";
 import { useMediaURL } from "../memory/media";
 import { SoftSprout } from "../components/SoftSprout";
+import { Phone, Siren } from "lucide-react";
+import { useCallTimer } from "./CallCard";
+import { BLUE_GATE_PHOTO } from "./scriptStory";
+
+/** The staged call, shown at the top of the watch while Momo stays visible. */
+function WatchCall() {
+  const call = useTheatre((t) => t.call);
+  const time = useCallTimer(call);
+  const gate = useStore((s) => s.landmarks.find((l) => l.id === BLUE_GATE_PHOTO));
+  if (call === "none") return null;
+  return (
+    <div className={`voice-watch-call is-${call}`}>
+      <span className="voice-watch-call-icon" aria-hidden="true">
+        {call === "police" ? <Siren size={22} /> : <Phone size={22} />}
+      </span>
+      <strong>{call === "police" ? "Sam is calling the police" : "Sam"}</strong>
+      <small>
+        {call === "ringing"
+          ? "Calling…"
+          : call === "connected"
+            ? time
+            : "Your location was sent"}
+      </small>
+      {call === "police" && gate && <img src={gate.photo} alt="" />}
+    </div>
+  );
+}
 import {
   useVoiceSession,
   useVoicePreferences,
@@ -404,6 +431,7 @@ export const VoiceCompanion = forwardRef<VoiceWatchHandle>(
         >
           {(v.phase === "landmark" || v.phase === "direction") && <LandmarkImage />}
         </div>
+        <WatchCall />
         {attention && (
           <div className="voice-watch-aura" aria-hidden="true">
             <i />

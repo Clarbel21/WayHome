@@ -70,6 +70,10 @@ test("the website explains the next script cue without any route approval", asyn
   await expect(page.getByText("Next: the watch buzzes and Momo asks “Are you okay?”", { exact: true })).toBeVisible();
   await next.click();
   await next.click();
+  await expect(page.getByText("Next: Home opens and shows the garden.", { exact: true })).toBeVisible();
+  await next.click();
+  await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
+  await next.click();
   await expect(page.getByText("Next shows the blue gate and the direction.", { exact: true })).toBeVisible();
   await next.click();
   await expect(slide(page)).toHaveAttribute("data-slide", "gate");

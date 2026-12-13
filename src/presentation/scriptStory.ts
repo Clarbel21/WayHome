@@ -23,9 +23,11 @@ export type ScriptCueId =
   | "walk"
   | "notice"
   | "offer"
+  | "garden"
+  | "bakery"
   | "gate"
   | "call"
-  | "ambulance"
+  | "police"
   | "arrive"
   | "home";
 
@@ -34,8 +36,9 @@ interface ScriptCue {
   line: string;
   /** Watch buzz: the three soft beeps. */
   buzz?: boolean;
-  photo?: boolean;
-  call: "none" | "ringing" | "connected" | "ambulance";
+  /** Landmark photo shown on the watch (the existing Guide Home route). */
+  photo?: string;
+  call: "none" | "ringing" | "connected" | "police";
   caption: string;
   /** Presenter notes (P panel): who says what. */
   actor: string;
@@ -120,14 +123,32 @@ export const scriptCues: Record<ScriptCueId, ScriptCue> = {
     caption: "Momo offers help",
     actor: "After Momo, she says: “Yes, please. Take me home, Momo.”",
   },
+  garden: {
+    phase: "direction",
+    line: "Go straight to the garden gate.",
+    photo: "story-garden",
+    call: "none",
+    caption: "Guide me home · 1 of 3",
+    actor: "The watch opens Home. She walks toward the community garden.",
+    notify: ["Guiding Mum home", "1 of 3 · the community garden"],
+  },
+  bakery: {
+    phase: "direction",
+    line: "Turn left toward the bakery.",
+    photo: "story-bakery",
+    call: "none",
+    caption: "Guide me home · 2 of 3",
+    actor: "She passes the garden and turns left toward the bakery.",
+    notify: ["Guiding Mum home", "2 of 3 · the neighbourhood bakery"],
+  },
   gate: {
     phase: "direction",
     line: stageLines.blueGate,
-    photo: true,
+    photo: BLUE_GATE_PHOTO,
     call: "none",
-    caption: "Guide me home",
-    actor: "Home opens with the blue gate and one direction. She walks to the gate.",
-    notify: ["Guiding Mum home", "Next: the blue gate"],
+    caption: "Guide me home · 3 of 3",
+    actor: "The blue gate photo and the arrow. She walks to the blue gate.",
+    notify: ["Guiding Mum home", "3 of 3 · the blue gate"],
   },
   call: {
     phase: "check-in",
@@ -138,14 +159,14 @@ export const scriptCues: Record<ScriptCueId, ScriptCue> = {
       "At the gate she feels dizzy, sits down, taps Call and chooses her son. Son and grandmother act the call: “Can you see a street sign?” “Oak Street. I'm by the blue gate.”",
     notify: ["Mum is calling", "Near the blue gate · Oak Street", true],
   },
-  ambulance: {
+  police: {
     phase: "check-in",
-    line: "",
-    call: "ambulance",
-    caption: "Her son sends help",
+    line: stageLines.police,
+    call: "police",
+    caption: "Her son calls the police",
     actor:
-      "Son: “My mum is having trouble breathing. She's by the blue gate on Oak Street. Please send an ambulance.” Demo only, no real call.",
-    notify: ["Ambulance called", "Oak Street · blue gate · demo only", true],
+      "Son: “My mum is having trouble breathing. She's by the blue gate on Oak Street. Please send an ambulance.” He sends the photo of where she is. Demo only, no real call.",
+    notify: ["Police called", "Location photo sent · blue gate, Oak Street · demo only", true],
   },
   arrive: {
     phase: "chat",
@@ -171,7 +192,7 @@ export function playScriptCue(id: ScriptCueId) {
   const cue = scriptCues[id];
   useVoicePreferences.setState({ inputMode: "theatre", voiceEnabled: true });
   const landmark = cue.photo
-    ? useStore.getState().landmarks.find((l) => l.id === BLUE_GATE_PHOTO)
+    ? useStore.getState().landmarks.find((l) => l.id === cue.photo)
     : undefined;
   speakLine(cue.phase, cue.line, {
     paused: false,
