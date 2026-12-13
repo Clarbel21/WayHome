@@ -1006,7 +1006,7 @@ void show_message(const char *raw) {
                      : strstr(text, "love you") ? "msg-love-you"
                      : strstr(text, "See you soon") ? "msg-see-you-soon"
                                                     : "msg-new";
-  audio::say(clip);
+  if (!watch.scriptMode) audio::say(clip);  // script: the web sends the line
   load_screen(scrMessage);
 }
 
@@ -1194,12 +1194,12 @@ void show_call_state(uint8_t code, uint8_t contact) {
   if (code == 17) {
     snprintf(title, sizeof(title), "Calling %s", who);
     if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
-    audio::ringStart();
+    if (!watch.scriptMode) audio::ringStart();  // script: actors talk over it
   } else {
     snprintf(title, sizeof(title), "%s replied", who);
     if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "");
     audio::ringStop();
-    if (contact >= 1 && contact <= 3) audio::playRecording(contact - 1);
+    if (contact >= 1 && contact <= 3 && !watch.scriptMode) audio::playRecording(contact - 1);
   }
   if (lblCallTitle != nullptr) lv_label_set_text(lblCallTitle, title);
   if (lv_screen_active() != scrCall) load_screen(scrCall);
@@ -1550,14 +1550,16 @@ void sync() {
     bool entered = code != lastVoiceCode;
     lastVoiceCode = code;
     if (code != 3) lastSpokenStop = 255;
+    // Stage script mode: the web sends Momo's lines itself (0x20).
+    if (watch.scriptMode) lastSpokenStop = watch.remoteLandmark;
     if (code == 3 && watch.remoteLandmark != lastSpokenStop &&
-        watch.remoteLandmark < BUILTIN_LANDMARK_COUNT) {
+        watch.remoteLandmark < 4) {
       lastSpokenStop = watch.remoteLandmark;
       static char line[12];
       snprintf(line, sizeof(line), "guide-%u", (unsigned)lastSpokenStop);
       audio::say(line);  // "Do you see the community garden? Go straight."
     }
-    if (entered) {
+    if (entered && !watch.scriptMode) {
       if (code == 1) audio::say("checkin");
       else if (code == 4) audio::say("sos");
       else if (code == 20) audio::say("police");
@@ -1638,6 +1640,12 @@ void sync() {
     } else if (!watch.sosActive) {
       show_message(watch.messageText);
     }
+  }
+
+  // Stage script: Momo says the web's line after the screen it belongs to.
+  if (watch.scriptClipPending) {
+    watch.scriptClipPending = false;
+    audio::say(watch.scriptClip);
   }
 
   // A check-in request (BLE 0x01) takes over the screen, like CHECK_IN mode

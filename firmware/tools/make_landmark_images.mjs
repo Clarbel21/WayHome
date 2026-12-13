@@ -21,6 +21,8 @@ const stops = [
   { id: "bakery", svg: "bakery.svg", name: "Neighborhood bakery" },
   { id: "library", svg: "library.svg", name: "Local library" },
   { id: "home", svg: "home.svg", name: "Home" },
+  // Stop 4: the stage script's blue gate (src/script/scriptBeats.ts).
+  { id: "blue_gate", svg: "blue-gate.svg", name: "Blue gate" },
 ];
 
 const browser = await chromium.launch({

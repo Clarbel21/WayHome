@@ -75,6 +75,7 @@ import {
 } from "./components/presenterSession";
 import { DeviceConnect } from "./components/DeviceConnect";
 import { StoryPresentation } from "./presentation/StoryPresentation";
+import { ScriptMode } from "./script/ScriptMode";
 import { useT } from "./i18n";
 import { ZoneRuntime } from "./zone/ZoneRuntime";
 import { SosRuntime } from "./components/SosRuntime";
@@ -1274,6 +1275,7 @@ export default function App() {
       <CareRuntime />
       <Routes>
         <Route path="/" element={<StoryPresentation />} />
+        <Route path="/script" element={<ScriptMode />} />
         <Route path="/overview" element={<Landing />} />
         <Route path="/story" element={<StoryPresentation />} />
         <Route path="/companion" element={<Companion />} />

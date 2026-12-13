@@ -13,6 +13,7 @@ LV_IMAGE_DECLARE(wh_garden_img);
 LV_IMAGE_DECLARE(wh_bakery_img);
 LV_IMAGE_DECLARE(wh_library_img);
 LV_IMAGE_DECLARE(wh_home_img);
+LV_IMAGE_DECLARE(wh_blue_gate_img);
 
 struct LandmarkImage {
   const char *name;

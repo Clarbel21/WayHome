@@ -10,7 +10,8 @@ enum class Attachment : uint8_t { Wristwatch = 0, Pendant = 1, Clip = 2 };
 
 // Built-in landmark photos compiled into the firmware, in initialLandmarks
 // order. Byte2 of watch_state selects one of these; 255 means "no photo".
-constexpr uint8_t BUILTIN_LANDMARK_COUNT = 4;
+// 0-3 follow initialLandmarks in src/store.ts; 4 is the stage script's blue gate.
+constexpr uint8_t BUILTIN_LANDMARK_COUNT = 5;
 
 inline const char *attachmentName(Attachment a) {
   switch (a) {
@@ -62,6 +63,12 @@ struct WatchState {
   // as "Wearer|Companion".
   char companionName[16] = "";
   volatile bool wearerNameDirty = false;
+  // Stage script mode (src/script/scriptWatch.ts): the web chooses every line
+  // Momo says (companion 0x20). Screen changes play no automatic clip, ring
+  // or call recording. Cleared when Bluetooth disconnects.
+  volatile bool scriptMode = false;
+  char scriptClip[24] = {0};
+  volatile bool scriptClipPending = false;
 
   Attachment attachment() const { return (Attachment)attachmentRaw; }
   void setAttachment(Attachment a) { attachmentRaw = (uint8_t)a; }
