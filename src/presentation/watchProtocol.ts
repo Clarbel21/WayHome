@@ -24,9 +24,13 @@ export interface WatchFrame {
   clip?: number;
   /** Changes for every new playback (0–255). */
   voiceToken?: number;
+  /** Staged call card: 0 none, 1 ringing, 2 connected, 3 police (top bits of byte 12). */
+  call?: number;
 }
 /** Capability (type 128) pose bit: this firmware speaks the recorded lines. */
 export const WATCH_VOICE_CAPABLE = 32;
+/** Capability pose bit: this firmware shows the staged call card. */
+export const WATCH_CALL_CAPABLE = 16;
 export interface WatchEvent {
   type: number;
   session: number;
@@ -47,7 +51,7 @@ export function encodeFrame(f: WatchFrame, command = 1) {
   v.setUint32(6, f.revision, true);
   out[10] = f.clip ?? 0;
   out[11] = f.voiceToken ?? 0;
-  out[12] = f.slide;
+  out[12] = (f.slide & 63) | ((f.call ?? 0) << 6);
   out[13] = f.visual;
   out[14] = f.mouth;
   out[15] = f.flags;

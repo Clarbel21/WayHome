@@ -8,6 +8,7 @@ import { useStore } from "../store";
 import { useCaregiverPopups } from "../services/caregiverPopup";
 import { stageLines } from "./voiceScript";
 import { boundaryChime, useTheatre } from "./theatre";
+import { useWatchVoice } from "./recordedSpeech";
 import {
   fingerprint,
   speakLine,
@@ -57,6 +58,15 @@ let ringGain: GainNode | null = null;
 let answerTimer: ReturnType<typeof setTimeout> | undefined;
 function startRinging() {
   stopRinging();
+  // A watch with a speaker rings itself; the laptop stays quiet.
+  if (!useWatchVoice.getState().watchSpeaks) ringLaptop();
+  answerTimer = setTimeout(() => {
+    answerTimer = undefined;
+    if (useTheatre.getState().call === "ringing")
+      useTheatre.setState({ call: "connected" });
+  }, RING_ANSWER_MS);
+}
+function ringLaptop() {
   try {
     ringAudio ??= new AudioContext();
     void ringAudio.resume();
@@ -81,11 +91,6 @@ function startRinging() {
   } catch {
     // The call card still shows "Calling"; the ring is optional.
   }
-  answerTimer = setTimeout(() => {
-    answerTimer = undefined;
-    if (useTheatre.getState().call === "ringing")
-      useTheatre.setState({ call: "connected" });
-  }, RING_ANSWER_MS);
 }
 function stopRinging() {
   clearTimeout(answerTimer);

@@ -18,6 +18,7 @@ import {
   SHAPES,
   WatchFlag,
   WATCH_VOICE_CAPABLE,
+  WATCH_CALL_CAPABLE,
   encodeFrame,
   decodeWatchEvent,
   newerSequence,
@@ -64,6 +65,7 @@ export class PresentationWatchLink {
   private lastPacket = "";
   private acknowledgedAt = 0;
   private voiceCapable = false;
+  private callCapable = false;
   private stopListeners: (() => void)[] = [];
   private timer: ReturnType<typeof setInterval> | undefined;
   private inputEnabled = true;
@@ -153,6 +155,15 @@ export class PresentationWatchLink {
         });
       }
     }
+    // The staged call card (firmware that supports it); during the police
+    // call the watch shows the location photo that was sent (the blue gate).
+    const theatreCall = useTheatre.getState().call;
+    const call =
+      this.callCapable && !interrupted
+        ? { none: 0, ringing: 1, connected: 2, police: 3 }[theatreCall]
+        : 0;
+    if (call === 3 && !visual)
+      visual = watchPack.photos.find((p) => p.id === "story-home")?.visual ?? 0;
     const motion = useMouthMotion.getState();
     const mouth =
       motion.active && !(flags & WatchFlag.Reduced)
@@ -174,6 +185,7 @@ export class PresentationWatchLink {
       // Only one speaker at a time: while the laptop speaks, the watch is quiet.
       clip: voice.watchSpeaks ? voice.clip : 0,
       voiceToken: voice.token,
+      call,
     };
   }
   update() {
@@ -191,6 +203,7 @@ export class PresentationWatchLink {
     const key = JSON.stringify([
       f.slide,
       f.visual,
+      f.call,
       f.flags & ~WatchFlag.Blink,
       useVoiceSession.getState().photoEpoch,
       useVoiceSession.getState().phase,
@@ -423,6 +436,7 @@ export class PresentationWatchLink {
           );
       // Firmware with a speaker voice says the lines; the laptop goes quiet.
       this.voiceCapable = (capability.pose & WATCH_VOICE_CAPABLE) !== 0;
+      this.callCapable = (capability.pose & WATCH_CALL_CAPABLE) !== 0;
       useWatchVoice.setState({ watchSpeaks: this.voiceCapable });
       this.active = true;
       this.run = -1;

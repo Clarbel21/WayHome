@@ -94,6 +94,20 @@ it("frames carry the recorded line the watch should speak", () => {
   });
   expect([silent[10], silent[11]]).toEqual([0, 0]);
 });
+it("the call card rides in the top two bits of the slide byte", () => {
+  const bytes = encodeFrame({
+    session: 1,
+    revision: 1,
+    slide: 9,
+    visual: 3,
+    mouth: 0,
+    flags: 0,
+    packId: 42,
+    call: 3,
+  });
+  expect(bytes[12] & 63).toBe(9);
+  expect(bytes[12] >> 6).toBe(3);
+});
 it("the native decoder reads the voice bytes", () => {
   const dir = mkdtempSync(join(tmpdir(), "wayhome-voice-"));
   try {
@@ -101,7 +115,7 @@ it("the native decoder reads the voice bytes", () => {
       "../firmware/wayhome-watch/presentation_protocol.h",
       import.meta.url,
     ).pathname;
-    const program = `#include "${header}"\n#include <cassert>\nint main(){using namespace presentation_protocol; uint8_t b[20]={1,1};put32(b+2,100);put32(b+6,9);put32(b+16,42);b[10]=49;b[11]=7;Frame f;assert(decode(b,20,42,f));assert(f.clip==49&&f.voiceToken==7);return 0;}`;
+    const program = `#include "${header}"\n#include <cassert>\nint main(){using namespace presentation_protocol; uint8_t b[20]={1,1};put32(b+2,100);put32(b+6,9);put32(b+16,42);b[10]=49;b[11]=7;Frame f;assert(decode(b,20,42,f));assert(f.clip==49&&f.voiceToken==7);b[12]=5|(3<<6);assert(decode(b,20,42,f));assert(f.slide==5&&f.call==CALL_POLICE);return 0;}`;
     execFileSync(
       "clang++",
       ["-std=c++17", "-x", "c++", "-", "-o", join(dir, "check")],

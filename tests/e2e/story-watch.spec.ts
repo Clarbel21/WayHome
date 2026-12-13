@@ -229,3 +229,29 @@ test("without a watch speaker the laptop keeps speaking", async ({ page }) => {
     .poll(() => page.evaluate(() => (window as any).__voiceAudio?.muted))
     .toBe(false);
 });
+test("a watch with the call card shows the call, then the police call over the blue gate photo", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    (window as any).__watchVoice = true;
+    (window as any).__watchCall = true;
+  });
+  await connect(page);
+  const last = () => page.evaluate(() => (window as any).__watch.last as number[]);
+  await goto(page, "call");
+  await expect.poll(async () => (await last())[12] >> 6).toBe(1);
+  await goto(page, "police");
+  await expect.poll(async () => (await last())[12] >> 6).toBe(3);
+  expect((await last())[13]).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Sprout connected", exact: true })).toBeVisible();
+  await goto(page, "arrive");
+  await expect.poll(async () => (await last())[12] >> 6).toBe(0);
+});
+test("older firmware without the call card never receives call bits", async ({ page }) => {
+  await connect(page);
+  await goto(page, "call");
+  const frames = await page.evaluate(() =>
+    ((window as any).__watchFrames as number[][]).map((f) => f[12]),
+  );
+  expect(frames.every((slide) => slide < 64)).toBe(true);
+});

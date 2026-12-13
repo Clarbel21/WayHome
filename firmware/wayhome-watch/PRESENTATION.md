@@ -97,10 +97,19 @@ screens/BLE stay available outside presentation mode. Re-export media with
 
 ## Momo's voice on the watch
 
-`npm run watch:voice` converts the 49 presentation recordings to
+`npm run watch:voice` converts the presentation recordings to
 `watch-voice/wayhome/voice/pres-00.wav` … `pres-48.wav` (16 kHz mono). Copy the
 `wayhome` folder to the SD card root, next to `wayhome/presentation/`. Each cue
 frame carries the line number (byte 10) and a playback counter (byte 11); the
 watch starts a line only when they change, so mouth updates never restart it.
 Firmware that can speak sets bit 32 in its capability pose; older firmware keeps
 the laptop voice. Re-run the script whenever the recordings change.
+
+## Staged call card
+
+Firmware that reports capability bit 16 shows the stage script's call at the
+top of the screen: "Sam · Calling..." (the watch rings), then a call timer,
+then "Sam is calling the police · Your location was sent" over the blue gate
+photo. The website sends it in the top two bits of the slide byte (0 none,
+1 ringing, 2 connected, 3 police) only to firmware that reports the bit, so
+older firmware keeps working. Nothing is dialled.
