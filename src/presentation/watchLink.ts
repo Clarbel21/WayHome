@@ -33,7 +33,7 @@ export const useWatchLink = create<{
 }>(() => ({
   status: "idle",
   message:
-    "Pair the presentation watch to show the same scene on both screens.",
+    "Pair the presentation bracelet to show the same scene on both screens.",
   pixels: null,
   slide: null,
 }));
@@ -151,7 +151,7 @@ export class PresentationWatchLink {
         flags |= WatchFlag.Blocked | WatchFlag.Worried;
         useWatchLink.setState({
           message:
-            "This photo is not installed on the watch. Use the matching route or disconnect the watch.",
+            "This photo is not installed on the bracelet. Use the matching route or disconnect the bracelet.",
         });
       }
     }
@@ -215,7 +215,7 @@ export class PresentationWatchLink {
       this.revision++;
       useWatchLink.setState({
         status: "syncing",
-        message: "Updating the watch…",
+        message: "Updating the bracelet…",
       });
     }
     this.desired = { ...f, session: this.session, revision: this.revision };
@@ -233,7 +233,7 @@ export class PresentationWatchLink {
     ) {
       useWatchLink.setState({
         status: "lost",
-        message: "The watch stopped responding. Reconnect before advancing.",
+        message: "The bracelet stopped responding. Reconnect before advancing.",
       });
       // The watch stopped answering: the laptop speaks the next lines.
       laptopSpeaks();
@@ -263,7 +263,7 @@ export class PresentationWatchLink {
         useWatchLink.setState({
           status: "lost",
           message:
-            "The watch connection was interrupted. Reconnect to continue.",
+            "The bracelet connection was interrupted. Reconnect to continue.",
         });
     } finally {
       this.busy = false;
@@ -290,8 +290,8 @@ export class PresentationWatchLink {
         status: "error",
         message:
           event.status === 1
-            ? "The SD card is missing matching watch media. Install the watch files and restart the device."
-            : "The watch could not display this cue. Check the SD card and reconnect.",
+            ? "The SD card is missing matching bracelet media. Install the bracelet files and restart the device."
+            : "The bracelet could not display this cue. Check the SD card and reconnect.",
       });
       return;
     }
@@ -318,7 +318,7 @@ export class PresentationWatchLink {
         message:
           frame.flags & WatchFlag.Blocked
             ? "Directions are paused on both screens. Review the current request."
-            : "Watch synchronized · tap the watch to advance",
+            : "Bracelet synchronized · tap the bracelet to advance",
         pixels: this.media.render(applied),
         slide: frame.slide,
       });
@@ -346,7 +346,7 @@ export class PresentationWatchLink {
     if (v?.byteLength === 1 && v.getUint8(0) === 1)
       useStore
         .getState()
-        .event("SOS", "Physical presentation watch requested SOS");
+        .event("SOS", "Physical presentation bracelet requested SOS");
   };
   async connect() {
     if (useWatchLink.getState().status === "pairing") return;
@@ -366,7 +366,7 @@ export class PresentationWatchLink {
     try {
       if (!navigator.bluetooth)
         throw new Error(
-          "Open this presentation in desktop Chrome or Edge to connect the watch.",
+          "Open this presentation in desktop Chrome or Edge to connect the bracelet.",
         );
       const device = await navigator.bluetooth.requestDevice({
         filters: [
@@ -382,7 +382,7 @@ export class PresentationWatchLink {
           laptopSpeaks();
           useWatchLink.setState({
             status: "lost",
-            message: "Watch disconnected. Reconnect before advancing.",
+            message: "Bracelet disconnected. Reconnect before advancing.",
           });
         }
       });
@@ -393,7 +393,7 @@ export class PresentationWatchLink {
         characteristic = await service.getCharacteristic(PRESENTATION_UUID);
       } catch {
         throw new Error(
-          "This watch needs the presentation firmware update before it can synchronize.",
+          "This bracelet needs the presentation firmware update before it can synchronize.",
         );
       }
       const capability = decodeWatchEvent(await characteristic.readValue());
@@ -403,15 +403,15 @@ export class PresentationWatchLink {
         capability.packId !== watchPack.packId
       )
         throw new Error(
-          "Watch firmware and website media versions differ. Install the matching watch kit.",
+          "Bracelet firmware and website media versions differ. Install the matching bracelet kit.",
         );
       if (capability.session)
         throw new Error(
-          "Another presentation is controlling this watch. Disconnect it first.",
+          "Another presentation is controlling this bracelet. Disconnect it first.",
         );
       if (capability.status !== 0)
         throw new Error(
-          "The watch needs the matching SD card files. Install the watch files and restart it.",
+          "The bracelet needs the matching SD card files. Install the bracelet files and restart it.",
         );
       await this.media.load();
       characteristic.addEventListener(
@@ -432,7 +432,7 @@ export class PresentationWatchLink {
           .getState()
           .event(
             "SOS",
-            "Presentation watch reports an active SOS on connection",
+            "Presentation bracelet reports an active SOS on connection",
           );
       // Firmware with a speaker voice says the lines; the laptop goes quiet.
       this.voiceCapable = (capability.pose & WATCH_VOICE_CAPABLE) !== 0;
@@ -454,7 +454,7 @@ export class PresentationWatchLink {
         message:
           error instanceof Error
             ? error.message
-            : "Could not connect the watch.",
+            : "Could not connect the bracelet.",
       });
     }
   }
@@ -479,7 +479,7 @@ export class PresentationWatchLink {
     this.device = null;
     useWatchLink.setState({
       status: "idle",
-      message: "Watch disconnected · website controls remain available.",
+      message: "Bracelet disconnected · website controls remain available.",
       pixels: null,
       slide: null,
     });

@@ -37,7 +37,7 @@ export function CallCard({ state }: { state: CallState }) {
         <small>
           {state === "police"
             ? "Location photo sent: blue gate, Oak Street"
-            : "Mum, from her watch"}
+            : "Mum, from her bracelet"}
           {" · simulated call"}
         </small>
       </span>

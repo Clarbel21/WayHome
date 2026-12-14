@@ -4,12 +4,12 @@ import { presentationWatch, useWatchLink } from "./watchLink";
 import { watchPack } from "./watchMedia";
 
 const headerLabels = {
-  idle: "Connect to Sprout",
+  idle: "Connect bracelet",
   pairing: "Pairing…",
   syncing: "Syncing…",
-  ready: "Sprout connected",
-  lost: "Reconnect Sprout",
-  error: "Retry Sprout connection",
+  ready: "Bracelet connected",
+  lost: "Reconnect bracelet",
+  error: "Retry bracelet connection",
 } as const;
 
 export function SproutConnectButton({ onDetails }: { onDetails: () => void }) {
@@ -78,10 +78,10 @@ export function WatchConnection() {
   return (
     <section
       className="watch-connection"
-      aria-label="Physical presentation watch"
+      aria-label="Physical presentation bracelet"
     >
       <div className="watch-connection-title">
-        <strong>Presentation watch</strong>
+        <strong>Presentation bracelet</strong>
         <span data-status={link.status}>
           {link.status === "ready"
             ? "Synchronized"
@@ -102,10 +102,10 @@ export function WatchConnection() {
           onClick={() => void presentationWatch.connect()}
         >
           {link.status === "ready" || link.status === "syncing"
-            ? "Watch connected"
+            ? "Bracelet connected"
             : link.status === "lost"
-              ? "Reconnect watch"
-              : "Connect presentation watch"}
+              ? "Reconnect bracelet"
+              : "Connect presentation bracelet"}
         </button>
         {presentationWatch.connected && (
           <button
@@ -117,10 +117,10 @@ export function WatchConnection() {
         )}
       </div>
       <details>
-        <summary>First-time watch setup</summary>
+        <summary>First-time bracelet setup</summary>
         <p>
-          Install the matching presentation firmware and SD files. Tap the watch
-          face or short-press its side key to advance; hold the watch face for
+          Install the matching presentation firmware and SD files. Tap the bracelet
+          face or short-press its side key to advance; hold the bracelet face for
           three seconds for SOS. Sound stays on the laptop.
         </p>
         <p>

@@ -20,6 +20,8 @@ import {
   LogOut,
   Vibrate,
   Leaf,
+  Siren,
+  UserRound,
 } from "lucide-react";
 import {
   callAction,
@@ -31,14 +33,21 @@ import {
 import { PwaInstall } from "./pwa";
 import { PhoneMap } from "./PhoneMap";
 import {
-  PHONE_PERSON,
   phoneLocation,
+  policeRequest,
+  POLICE_STATION,
   phoneMessages,
   newestAlert,
   messageTime,
   type PhoneMessage,
 } from "./phoneExperience";
 import { alertTone, vibratePhone } from "./phoneFeedback";
+import {
+  setPhoneNames,
+  useCaregiverInitials,
+  usePhonePerson,
+  usePhoneProfile,
+} from "./phoneProfile";
 import "./connected.css";
 import "./phone-design.css";
 function storedIds(key: string) {
@@ -86,12 +95,25 @@ export function PhoneApp() {
     callDialog = useRef<HTMLDialogElement>(null),
     mapDialog = useRef<HTMLDialogElement>(null),
     messageDialog = useRef<HTMLDialogElement>(null);
+  const person = usePhonePerson(),
+    profile = usePhoneProfile(),
+    caregiverInitials = useCaregiverInitials();
+  // The police step: ask → (calling for me | my own call) → help on the way.
+  const [police, setPolice] = useState<
+    null | "ask" | "auto" | "self" | "self-calling" | "done"
+  >(null);
+  const policeDialog = useRef<HTMLDialogElement>(null),
+    policeSeen = useRef<string | null>(null);
   const ended = status === "ended" || !!snapshot?.ended;
   const isOnline = status === "online" && !!snapshot?.presenterOnline && !ended;
   const call = snapshot?.call,
     ringing = call?.status === "ringing" && !ended,
     connectedCall = call?.status === "answered" && !ended;
-  const messages = useMemo(() => phoneMessages(snapshot), [snapshot]);
+  const messages = useMemo(
+    () => phoneMessages(snapshot, person),
+    [snapshot, person.name],
+  );
+  const policeId = policeRequest(snapshot);
   const alert = newestAlert(messages),
     location = phoneLocation(snapshot),
     unread = messages.filter((m) => !readIds.has(m.id)).length;
@@ -218,6 +240,41 @@ export function PhoneApp() {
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
   }, [connectedCall, call?.answeredAt]);
+  useEffect(() => {
+    if (!policeId || !isOnline || ringing || connectedCall) return;
+    if (policeSeen.current === policeId) return;
+    const key = `wayhome-police:${snapshot!.id}`;
+    if (sessionStorage.getItem(key) === policeId) {
+      policeSeen.current = policeId;
+      return;
+    }
+    policeSeen.current = policeId;
+    try {
+      sessionStorage.setItem(key, policeId);
+    } catch {
+      /* Shown once for this visit. */
+    }
+    setToast(null);
+    setDetail(null);
+    setMapOpen(false);
+    setPolice("ask");
+    if (sound) alertTone(audio.current);
+    if (haptics) vibratePhone([250, 100, 250, 100, 450]);
+  }, [policeId, isOnline, ringing, connectedCall]);
+  useEffect(() => {
+    const dialog = policeDialog.current;
+    if (police && !dialog?.open) dialog?.showModal();
+    if (!police && dialog?.open) dialog.close();
+  }, [police]);
+  useEffect(() => {
+    // Simulated: no number is dialled and nothing is dispatched.
+    if (police !== "auto" && police !== "self-calling") return;
+    const timer = setTimeout(() => setPolice("done"), 3500);
+    return () => clearTimeout(timer);
+  }, [police]);
+  useEffect(() => {
+    if (ended || !policeId) setPolice(null);
+  }, [ended, policeId]);
   useEffect(
     () => () => {
       vibratePhone(0);
@@ -283,7 +340,7 @@ export function PhoneApp() {
           aria-label="Open phone settings"
           onClick={() => setTab("settings")}
         >
-          JC
+          {caregiverInitials}
         </button>
       </header>
       <main className="cg-main">
@@ -298,7 +355,7 @@ export function PhoneApp() {
               <br />
               <em>Wherever you are.</em>
             </h1>
-            <p>One calm place to keep up with Alex.</p>
+            <p>One calm place to keep up with {person.first}.</p>
             <button
               className="cg-primary"
               onClick={() => {
@@ -341,7 +398,7 @@ export function PhoneApp() {
                     <ShieldAlert size={21} />
                   </span>
                   <div>
-                    <strong>Alex needs attention</strong>
+                    <strong>{person.first} needs attention</strong>
                     <p>Help request remains open</p>
                   </div>
                   <button
@@ -384,7 +441,7 @@ export function PhoneApp() {
                 </div>
                 <section
                   className={`cg-location ${!isOnline ? "is-offline" : ""}`}
-                  aria-label="Alex's location"
+                  aria-label={`${person.first}'s location`}
                 >
                   <PhoneMap
                     snapshot={snapshot}
@@ -410,7 +467,7 @@ export function PhoneApp() {
                       <ShieldAlert size={21} />
                     </span>
                     <div>
-                      <strong>Alex needs attention</strong>
+                      <strong>{person.first} needs attention</strong>
                       <p>Help request remains open</p>
                     </div>
                     <button
@@ -454,7 +511,7 @@ export function PhoneApp() {
                           ? "Waiting for the connection"
                           : location.outside
                             ? "A gentle check-in is in progress"
-                            : "Sprout is along for the walk"}
+                            : "Momo is along for the walk"}
                       </p>
                     </div>
                   </section>
@@ -468,7 +525,7 @@ export function PhoneApp() {
                     <Phone size={17} />
                     <strong>
                       {ringing
-                        ? "Incoming call from Alex"
+                        ? `Incoming call from ${person.first}`
                         : `Call connected · ${duration}`}
                     </strong>
                     <ChevronRight size={18} />
@@ -534,7 +591,7 @@ export function PhoneApp() {
                       <div>
                         <div className="cg-message-heading">
                           <strong>
-                            {message.kind === "call" ? "You & Alex" : "Sprout"}
+                            {message.kind === "call" ? `You & ${person.first}` : "Momo"}
                           </strong>
                           <time dateTime={new Date(message.at).toISOString()}>
                             {messageTime(message.at)}
@@ -570,15 +627,40 @@ export function PhoneApp() {
                   </div>
                 </div>
                 <div className="cg-setting-person">
-                  <span className="cg-avatar">AC</span>
+                  <span className="cg-avatar">{person.initials}</span>
                   <div>
-                    <strong>Alex Chen</strong>
+                    <strong>{person.name}</strong>
                     <span>Your circle</span>
                   </div>
                   <span className="cg-person-leaf">
                     <Leaf size={19} />
                   </span>
                 </div>
+                <h2>Names</h2>
+                <label className="cg-setting-row cg-name-field">
+                  <UserRound size={19} />
+                  <span>Who wears the bracelet</span>
+                  <input
+                    value={profile.wearer}
+                    maxLength={30}
+                    placeholder="Mum"
+                    autoComplete="off"
+                    onChange={(e) => setPhoneNames({ wearer: e.target.value })}
+                  />
+                </label>
+                <label className="cg-setting-row cg-name-field">
+                  <UserRound size={19} />
+                  <span>Your name</span>
+                  <input
+                    value={profile.caregiver}
+                    maxLength={30}
+                    placeholder="Sam"
+                    autoComplete="off"
+                    onChange={(e) =>
+                      setPhoneNames({ caregiver: e.target.value })
+                    }
+                  />
+                </label>
                 <h2>Notifications</h2>
                 <button
                   className="cg-setting-row"
@@ -688,7 +770,7 @@ export function PhoneApp() {
             <p>
               {toast.kind === "sos"
                 ? "Open to review the request"
-                : "Sprout is checking in."}
+                : "Momo is checking in."}
             </p>
           </button>
           <button
@@ -723,12 +805,12 @@ export function PhoneApp() {
             </button>
           </div>
           <div className="cg-call-avatar">
-            AC
+            {person.initials}
             <span>
               <Leaf size={19} />
             </span>
           </div>
-          <p className="cg-call-name">Alex Chen</p>
+          <p className="cg-call-name">{person.name}</p>
           <h2 id="cg-call-title">
             {ringing
               ? "A familiar voice.\nRight when it matters."
@@ -738,8 +820,8 @@ export function PhoneApp() {
             {!isOnline
               ? "Reconnecting…"
               : ringing
-                ? "Alex is asking for your support."
-                : `${duration} · Stay with Alex`}
+                ? `${person.first} is asking for your support.`
+                : `${duration} · Stay with ${person.first}`}
           </p>
           {snapshot?.incident.active && (
             <div className="cg-call-sos" aria-label="Active SOS" role="region">
@@ -800,19 +882,135 @@ export function PhoneApp() {
           >
             <ArrowLeft size={20} />
           </button>
-          <h2 id="cg-map-title">Alex’s location</h2>
+          <h2 id="cg-map-title">{person.first}’s location</h2>
           <span />
         </div>
         <PhoneMap snapshot={snapshot} expanded />
         <div className="cg-map-details">
-          <span className="cg-avatar">AC</span>
+          <span className="cg-avatar">{person.initials}</span>
           <div>
-            <strong>Alex Chen</strong>
+            <strong>{person.name}</strong>
             <p>
               {location.place} · {location.distance}
             </p>
           </div>
         </div>
+      </dialog>
+      <dialog
+        className="cg-police-dialog"
+        ref={policeDialog}
+        aria-labelledby="cg-police-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          if (police === "ask" || police === "self" || police === "done")
+            setPolice(null);
+        }}
+      >
+        {police && (
+          <section aria-label="Help for the wearer">
+            <div className={`cg-police-alert ${police === "done" ? "is-done" : ""}`}>
+              <span className="cg-message-icon">
+                {police === "done" ? <Check size={20} /> : <ShieldAlert size={20} />}
+              </span>
+              <div>
+                <h2 id="cg-police-title">
+                  {police === "done"
+                    ? "Help is on the way"
+                    : `${person.first} needs your help`}
+                </h2>
+                <p>
+                  {police === "done"
+                    ? `The police know where ${person.first} is.`
+                    : `${person.first} is outside the home area and feels unwell.`}
+                </p>
+              </div>
+            </div>
+            <PhoneMap snapshot={snapshot} police expanded />
+            <div className="cg-police-places">
+              <div>
+                <span className="cg-avatar">{person.initials}</span>
+                <span>
+                  <strong>{person.first}</strong>
+                  {location.place}
+                </span>
+              </div>
+              <div>
+                <span className="cg-avatar cg-police-badge">
+                  <Siren size={16} />
+                </span>
+                <span>
+                  <strong>{POLICE_STATION.name}</strong>
+                  {POLICE_STATION.distance} · {POLICE_STATION.walk}
+                </span>
+              </div>
+              <img
+                src={`${import.meta.env.BASE_URL}story/landmarks/home-v1.png`}
+                alt={`Where ${person.first} is: the blue gate`}
+              />
+            </div>
+            {police === "ask" ? (
+              <>
+                <p className="cg-police-question">
+                  Contact the nearest police station?
+                </p>
+                <button
+                  className="cg-primary"
+                  onClick={() => setPolice("auto")}
+                >
+                  Yes, call them for me <Phone size={17} />
+                </button>
+                <button
+                  className="cg-secondary"
+                  onClick={() => setPolice("self")}
+                >
+                  I’ll call them myself
+                </button>
+                <button
+                  className="cg-text-button"
+                  onClick={() => setPolice(null)}
+                >
+                  Not now
+                </button>
+              </>
+            ) : police === "self" ? (
+              <>
+                <p className="cg-police-question">
+                  Tell them: “{person.first} is at the blue gate on Oak Street
+                  and has trouble breathing.”
+                </p>
+                <button
+                  className="cg-primary"
+                  onClick={() => setPolice("self-calling")}
+                >
+                  Call {POLICE_STATION.name} <Phone size={17} />
+                </button>
+                <button
+                  className="cg-text-button"
+                  onClick={() => setPolice("ask")}
+                >
+                  Back
+                </button>
+              </>
+            ) : police === "done" ? (
+              <button className="cg-primary" onClick={() => setPolice(null)}>
+                Done <Check size={17} />
+              </button>
+            ) : (
+              <div className="cg-police-calling" role="status">
+                <span className="cg-call-dot" />
+                <strong>Calling {POLICE_STATION.name}…</strong>
+                <p>
+                  {police === "auto"
+                    ? `Sharing ${person.first}’s location and photo.`
+                    : "You’re on the line."}
+                </p>
+              </div>
+            )}
+            <p className="cg-police-note">
+              Demo only: no number is dialled and nothing is dispatched.
+            </p>
+          </section>
+        )}
       </dialog>
       <dialog
         className="cg-message-dialog"
@@ -829,7 +1027,7 @@ export function PhoneApp() {
               >
                 <ArrowLeft size={20} />
               </button>
-              <span className="cg-eyebrow">FROM SPROUT</span>
+              <span className="cg-eyebrow">FROM MOMO</span>
               <span />
             </div>
             <span className={`cg-detail-icon cg-kind-${detail.kind}`}>

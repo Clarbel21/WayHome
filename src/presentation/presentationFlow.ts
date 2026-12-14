@@ -220,7 +220,7 @@ export function presentationAdvanceHold(
   if (presentationInterrupted())
     return "An active or newer SOS needs caregiver review before the presentation continues.";
   if (!canAdvancePresentation())
-    return "Wait for Sprout to synchronize, or reconnect it from the header.";
+    return "Wait for the bracelet to synchronize, or reconnect it from the header.";
   if (state.index >= slides.length - 1 || state.index < state.furthest)
     return null;
   if (slides[state.index]?.id === "call") {
@@ -307,7 +307,7 @@ export function presentationNextCue(
   if (reviewing) return "Continue to where you left off.";
   const hints: Partial<Record<string, string>> = {
     walk: "Next starts the usual walk.",
-    notice: "Next: the watch buzzes and Momo asks “Are you okay?”",
+    notice: "Next: the bracelet buzzes and Momo asks “Are you okay?”",
     offer: "Next: Momo offers to guide her home.",
     garden: "Next: Home opens and shows the garden.",
     bakery: "Next: turn left toward the bakery.",
