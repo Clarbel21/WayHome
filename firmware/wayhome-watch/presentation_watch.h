@@ -9,4 +9,5 @@ bool tick(); // true while the presentation owns the native screen (including lo
 void disconnected();
 void advanceButton(); // short PMIC side-key press; face tap uses the same event.
 bool active();
+void endPeek(); // back to Momo from the everyday screens (swipe left on home).
 }

@@ -4,6 +4,7 @@
 #include "watch_state.h"
 #include "watch_audio.h"
 #include "ble_service.h"
+#include "watch_ui.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <SD.h>
@@ -19,6 +20,9 @@ portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 Frame incoming,current;bool pending=false;
 bool enabled=false,mediaReady=false,lost=false,localSosPending=false,waiting=false;
 uint32_t lastFrameAt=0,pressAt=0,localSosRevision=0;bool pressing=false,holdSent=false;
+// Swipe right on Momo peeks at the everyday bracelet screens; any new cue,
+// a swipe left on that home screen, or an SOS brings Momo back.
+bool peek=false,gestured=false;
 uint16_t sequence=0;uint8_t status=1,retiredIndex=0,spokenClip=0,spokenToken=0;uint32_t retired[8]={};
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
 lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr;
@@ -62,9 +66,16 @@ void sos(){
 }
 void touch(lv_event_t *event){
  switch(lv_event_get_code(event)){
-  case LV_EVENT_PRESSED:pressing=true;holdSent=false;pressAt=millis();break;
+  case LV_EVENT_PRESSED:pressing=true;holdSent=false;gestured=false;pressAt=millis();break;
+  case LV_EVENT_GESTURE:{
+   const lv_dir_t dir=lv_indev_get_gesture_dir(lv_indev_active());
+   if(dir==LV_DIR_RIGHT&&enabled&&!lost&&!localSosPending&&!watch.sosActive){
+    gestured=true;pressing=false;peek=true;watch.remoteScreen=0;ui::showHome();
+   }
+   break;
+  }
   case LV_EVENT_PRESS_LOST:pressing=false;break;
-  case LV_EVENT_RELEASED:{const bool tap=pressing&&!holdSent&&millis()-pressAt>=40&&millis()-pressAt<3000;pressing=false;if(tap)advanceButton();break;}
+  case LV_EVENT_RELEASED:{const bool tap=pressing&&!holdSent&&!gestured&&millis()-pressAt>=40&&millis()-pressAt<3000;pressing=false;if(tap)advanceButton();break;}
   default:break;
  }
 }
@@ -127,6 +138,7 @@ void attach(NimBLEService *service){
  prepare();channel=service->createCharacteristic("5a9c1f2e-4a0a-4c31-9a48-d1b7f30e6c21",NIMBLE_PROPERTY::READ|NIMBLE_PROPERTY::WRITE|NIMBLE_PROPERTY::NOTIFY);channel->setCallbacks(new Callbacks());send(128);
 }
 bool active(){return enabled;}
+void endPeek(){peek=false;}
 void disconnected(){lost=true;pressing=false;waiting=true;}
 void advanceButton(){if(!enabled||!watch.bleConnected||lost||waiting||status||current.flags&(PAUSED|BLOCKED))return;waiting=true;sequence++;send(130);}
 bool tick(){
@@ -142,7 +154,8 @@ bool tick(){
   if((newSession&&!canStart)||(!newSession&&!revisionAtLeast(f.revision,current.revision)))return enabled;
   if(localSosPending&&(!(f.flags&URGENT)||(!newSession&&!revisionAtLeast(f.revision,localSosRevision+1)))){if(enabled)send(129);return enabled;}
   if(newSession){if(current.session)retired[retiredIndex++%8]=current.session;sequence=0;waiting=false;lastVisual=-1;}
-  if(f.revision!=current.revision)waiting=false;
+  if(f.revision!=current.revision){waiting=false;peek=false;}
+  if(newSession||(f.flags&URGENT))peek=false;
   const bool wasEnabled=enabled&&!newSession;
   current=f;enabled=true;lost=false;lastFrameAt=millis();
   if(current.flags&URGENT){watch.sosActive=true;localSosPending=false;}
@@ -159,10 +172,11 @@ bool tick(){
   draw();send(129);
  }
  if(!enabled)return false;
- if(watch.sosActive&&!(current.flags&URGENT)&&!localSosPending){localSosPending=true;localSosRevision=current.revision;current.visual=0;current.flags|=WORRIED|URGENT|BLOCKED;lastVisual=-1;draw();}
+ if(watch.sosActive&&!(current.flags&URGENT)&&!localSosPending){peek=false;localSosPending=true;localSosRevision=current.revision;current.visual=0;current.flags|=WORRIED|URGENT|BLOCKED;lastVisual=-1;draw();}
  if(pressing&&!holdSent&&millis()-pressAt>=3000){sos();draw();}
  if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
  tickCall();
+ if(peek)return false; // the everyday screens run until the next cue
  if(screen){if(lv_screen_active()!=screen)lv_screen_load(screen);lv_label_set_text(notice,lost?"Reconnect the website":status?"Check the watch SD card":"");if(lost||localSosPending)lv_obj_remove_flag(edge,LV_OBJ_FLAG_HIDDEN);else lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);}
  return true;
 }

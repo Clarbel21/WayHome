@@ -113,3 +113,11 @@ then "Sam is calling the police · Your location was sent" over the blue gate
 photo. The website sends it in the top two bits of the slide byte (0 none,
 1 ringing, 2 connected, 3 police) only to firmware that reports the bit, so
 older firmware keeps working. Nothing is dialled.
+
+## Peek at the everyday screens
+
+While the presentation is connected, swipe right on Momo to open the everyday
+home screen (Home, Call, Talk, Game, SOS). Swipe left on that home screen, or
+let the next presentation cue arrive (Next, a call, the police step, an SOS),
+to return to Momo. Those screens don't change the presentation story. The
+everyday screens use the same dark forest palette as Momo.

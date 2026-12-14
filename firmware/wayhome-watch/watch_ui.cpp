@@ -16,28 +16,32 @@ extern HWCDC USBSerial;  // defined in wayhome-watch.ino
 // warm cream background, sage/forest palette, big rounded tiles.
 namespace {
 
-// Palette from the web app (src/stage.css :root + upgrade.css tile rules).
-constexpr uint32_t CREAM = 0xf7f7eb;       // .watch-screen background
-constexpr uint32_t INK = 0x172d25;         // --wh-ink
-constexpr uint32_t FOREST = 0x28483b;      // --wh-forest
-constexpr uint32_t FOREST_LIGHT = 0x2e6545; // primary tile gradient start
-constexpr uint32_t SAGE_TEXT = 0x4f6658;   // .wos-orientation
-constexpr uint32_t MUTED = 0x6e8061;       // .watch-label
-constexpr uint32_t PALE = 0xe7ecdc;        // --wh-pale (secondary buttons)
-constexpr uint32_t SUBTLE = 0xe8f0e7;      // primary tile subtitle
-constexpr uint32_t PEACH = 0xf3e5d8;       // .family tile
-constexpr uint32_t PEACH_TEXT = 0x64391f;
-constexpr uint32_t LAVENDER = 0xe3e1f4;    // .talk tile
-constexpr uint32_t LAVENDER_TEXT = 0x383376;
-constexpr uint32_t MINT = 0xdcece5;        // .wos-home-memory tile
-constexpr uint32_t MINT_TEXT = 0x174f43;
-constexpr uint32_t SOS_BG = 0xf1e3dc;      // .sos-hold
-constexpr uint32_t SOS_TEXT = 0x9f464f;
-constexpr uint32_t SOS_BORDER = 0xe4beb9;
-constexpr uint32_t SOS_HOLD_BG = 0xc96d72; // .sos-hold.holding
-constexpr uint32_t SOS_LIVE = 0x9f343e;    // --wh-emergency (SOS screen)
-constexpr uint32_t OK_GREEN = 0x22a06b;    // connection dot
-constexpr uint32_t SURFACE = 0xfffefa;     // --wh-surface
+// Dark "Momo" palette (matches the presentation screen: deep forest green,
+// soft light text, tinted buttons). Light/dark roles are swapped from the old
+// cream palette, so each name keeps its job: CREAM is the screen, SURFACE a
+// card, INK the main text, FOREST the accent button, PALE a secondary button.
+constexpr uint32_t CREAM = 0x1c3027;       // screen background (was cream)
+constexpr uint32_t INK = 0xeef2e2;         // main text
+constexpr uint32_t FOREST = 0xbfd8aa;      // accent buttons / banner (light sage)
+constexpr uint32_t FOREST_LIGHT = 0x8fbf7f; // Sprout leaves, gradient
+constexpr uint32_t SAGE_TEXT = 0xc4d1b8;   // secondary text
+constexpr uint32_t MUTED = 0x9fb092;       // labels, battery
+constexpr uint32_t PALE = 0x30493b;        // secondary buttons (light text on them)
+constexpr uint32_t SUBTLE = 0x3b5747;      // subtitles
+constexpr uint32_t PEACH = 0x5a4636;       // family tile
+constexpr uint32_t PEACH_TEXT = 0xf5d9c2;
+constexpr uint32_t LAVENDER = 0x403d63;    // talk tile
+constexpr uint32_t LAVENDER_TEXT = 0xdcd8fb;
+constexpr uint32_t MINT = 0x2f5446;        // memory tile
+constexpr uint32_t MINT_TEXT = 0xcdeee0;
+constexpr uint32_t SOS_BG = 0x5a2f33;      // SOS button (dark rose)
+constexpr uint32_t SOS_TEXT = 0xffc9c9;
+constexpr uint32_t SOS_BORDER = 0x8a4a50;
+constexpr uint32_t SOS_HOLD_BG = 0xd7666d; // SOS while holding
+constexpr uint32_t SOS_LIVE = 0x9f343e;    // SOS screen
+constexpr uint32_t OK_GREEN = 0x5fd08f;    // connection dot
+constexpr uint32_t SURFACE = 0x2a4334;     // cards and tiles (dark text on FOREST)
+constexpr uint32_t WHITE = 0xfffefa;       // text/buttons on the red SOS screen
 
 constexpr int32_t SCREEN_W = 410;
 constexpr int32_t SCREEN_H = 502;
@@ -782,7 +786,7 @@ void build_home_screen() {
   lv_obj_align(lblClock, LV_ALIGN_TOP_LEFT, 67, 14);
 
   // "Hi Alex! I'm Sprout." once the web sends the wearer's first name.
-  lblName = add_label(scrHome, "I'm Sprout.", &lv_font_montserrat_18, INK);
+  lblName = add_label(scrHome, "I'm Momo.", &lv_font_montserrat_18, INK);
   lv_label_set_long_mode(lblName, LV_LABEL_LONG_DOT);
   lv_obj_set_width(lblName, 300);
   lv_obj_set_style_text_align(lblName, LV_TEXT_ALIGN_CENTER, 0);
@@ -798,7 +802,7 @@ void build_home_screen() {
   lv_obj_set_size(dotBle, 11, 11);
   lv_obj_align(dotBle, LV_ALIGN_TOP_RIGHT, -142, 18);
   lv_obj_set_style_radius(dotBle, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(dotBle, lv_color_hex(0x4a5568), 0);
+  lv_obj_set_style_bg_color(dotBle, lv_color_hex(0x7d8f80), 0);
   lv_obj_set_style_border_width(dotBle, 0, 0);
 
   // Simplified emoji home (TEAM_PLAN v2): 2x2 tiles - Home / Call / Talk /
@@ -824,6 +828,15 @@ void build_home_screen() {
   }
 
   // Wide SOS bar (.sos-hold): hold 3 seconds to send, like the web watch.
+  // During a presentation, swipe left on home to return to Momo.
+  lv_obj_add_event_cb(
+      scrHome,
+      [](lv_event_t *) {
+        if (presentation::active() &&
+            lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_LEFT)
+          presentation::endPeek();
+      },
+      LV_EVENT_GESTURE, nullptr);
   make_sos(scrHome, 34, 388, 342, 88, &sosHome, false);
   sosBtn = sosHome.btn;
   lblSosTitle = sosHome.title;
@@ -903,7 +916,7 @@ void build_route_screen() {
   lv_obj_add_event_cb(call, route_call_cb, LV_EVENT_CLICKED, nullptr);
 
   lv_obj_t *know = add_button(scrRoute, 30, 392, 350, 46, SURFACE, 16);
-  lv_obj_set_style_border_color(know, lv_color_hex(0xd5dccb), 0);
+  lv_obj_set_style_border_color(know, lv_color_hex(0x4b6655), 0);
   lv_obj_set_style_border_width(know, 2, 0);
   lv_obj_t *knowText = add_label(know, "I know my way", &lv_font_montserrat_20, FOREST);
   lv_obj_center(knowText);
@@ -1076,7 +1089,7 @@ void build_zone_screens() {
   lv_obj_center(calmCallText);
   lv_obj_add_event_cb(calmCall, zone_call_cb, LV_EVENT_CLICKED, nullptr);
   lv_obj_t *calmKnow = add_button(scrCalm, 35, 304, 340, 60, SURFACE, 16);
-  lv_obj_set_style_border_color(calmKnow, lv_color_hex(0xd5dccb), 0);
+  lv_obj_set_style_border_color(calmKnow, lv_color_hex(0x4b6655), 0);
   lv_obj_set_style_border_width(calmKnow, 2, 0);
   lv_obj_t *calmKnowText = add_label(calmKnow, "I know my way", &lv_font_montserrat_20, FOREST);
   lv_obj_center(calmKnowText);
@@ -1115,7 +1128,7 @@ void build_missed_screen() {
   lv_obj_add_event_cb(seen, seen_now_cb, LV_EVENT_CLICKED, nullptr);
 
   lv_obj_t *know = add_button(scrMissed, 35, 316, 340, 64, SURFACE, 14);
-  lv_obj_set_style_border_color(know, lv_color_hex(0xd5dccb), 0);
+  lv_obj_set_style_border_color(know, lv_color_hex(0x4b6655), 0);
   lv_obj_set_style_border_width(know, 2, 0);
   lv_obj_t *knowText = add_label(know, "I know my way", &lv_font_montserrat_20, FOREST);
   lv_obj_center(knowText);
@@ -1300,7 +1313,7 @@ void build_game_screen() {
   lblQuizMemory = add_wrapped(scrMemories, "", &lv_font_montserrat_18, SAGE_TEXT, 246);
   for (uint8_t i = 0; i < 2; i++) {
     btnQuiz[i] = add_button(scrMemories, 30 + i * 179, 240, 171, 72, SURFACE, 16);
-    lv_obj_set_style_border_color(btnQuiz[i], lv_color_hex(0x9ec2a6), 0);
+    lv_obj_set_style_border_color(btnQuiz[i], lv_color_hex(0x5f8a6b), 0);
     lv_obj_set_style_border_width(btnQuiz[i], 2, 0);
     lblQuizChoice[i] = add_label(btnQuiz[i], PLACE_NAMES[i], &lv_font_montserrat_24, FOREST);
     lv_obj_center(lblQuizChoice[i]);
@@ -1323,7 +1336,7 @@ void build_game_screen() {
   const char *decks[3] = {"Places", "Faces", "Happy places"};
   for (uint8_t i = 0; i < 3; i++) {
     lv_obj_t *b = add_button(scrGamePick, 30, 96 + i * 92, 350, 80, SURFACE, 18);
-    lv_obj_set_style_border_color(b, lv_color_hex(0x9ec2a6), 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(0x5f8a6b), 0);
     lv_obj_set_style_border_width(b, 2, 0);
     lv_obj_t *l = add_label(b, decks[i], &lv_font_montserrat_26, FOREST);
     lv_obj_center(l);
@@ -1363,14 +1376,14 @@ void build_sos_screen() {
   scrSos = new_screen(SOS_LIVE);
 
   // Same words as the web watch after S1: one calm line, then "Demo".
-  lblSosLine = add_label(scrSos, "Help is coming.", &lv_font_montserrat_34, SURFACE);
+  lblSosLine = add_label(scrSos, "Help is coming.", &lv_font_montserrat_34, WHITE);
   lv_obj_t *title = lblSosLine;
   lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 150);
 
   lv_obj_t *cap = add_label(scrSos, "Demo", &lv_font_montserrat_18, 0xf3d9db);
   lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 206);
 
-  lv_obj_t *ok = add_button(scrSos, 35, 300, 340, 72, SURFACE, 17);
+  lv_obj_t *ok = add_button(scrSos, 35, 300, 340, 72, WHITE, 17);
   lv_obj_t *okText = add_label(ok, "I'm okay now", &lv_font_montserrat_18, SOS_LIVE);
   lv_obj_center(okText);
   lv_obj_add_event_cb(ok, sos_ok_cb, LV_EVENT_CLICKED, nullptr);
@@ -1447,7 +1460,7 @@ void build_mirror_screens() {
 
   // Generic fallback: the web watch shows a screen the firmware lacks.
   scrMirror = new_screen(CREAM);
-  lv_obj_t *mTitle = add_label(scrMirror, LV_SYMBOL_HOME " Sprout",
+  lv_obj_t *mTitle = add_label(scrMirror, LV_SYMBOL_HOME " Momo",
                                &lv_font_montserrat_24, INK);
   lv_obj_align(mTitle, LV_ALIGN_TOP_MID, 0, 150);
   lv_obj_t *mNote = add_label(scrMirror,
@@ -1510,6 +1523,9 @@ void sync() {
   // runs. Codes mirror src/services/ble.ts watchScreenCode().
   // The web didn't confirm a screen the watch opened locally: show the
   // web's current screen again (no new data needed, just re-apply it).
+  // Peeking from a presentation: the presentation website never confirms the
+  // everyday screens, so don't bounce back to home while she looks around.
+  if (presentation::active()) confirmDeadline = 0;
   if (confirmDeadline != 0 && (int32_t)(lv_tick_get() - confirmDeadline) >= 0) {
     confirmDeadline = 0;
     bool confirmed = confirmCode == 17 ? (watch.remoteScreen >= 17 && watch.remoteScreen <= 19)
@@ -1622,7 +1638,7 @@ void sync() {
   if (watch.wearerNameDirty) {
     watch.wearerNameDirty = false;
     static char hello[48];
-    const char *companion = watch.companionName[0] ? watch.companionName : "Sprout";
+    const char *companion = watch.companionName[0] ? watch.companionName : "Momo";
     if (watch.wearerName[0])
       snprintf(hello, sizeof(hello), "Hi %s! I'm %s.", watch.wearerName, companion);
     else
