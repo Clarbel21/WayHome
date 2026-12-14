@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/e2e",
+  testIgnore: ["connected-phone.spec.ts", "connected-production.spec.ts"],
   // Worker cap: a few workers keep the cross-tab scenarios (they share
   // localStorage through one dev server) reliable on laptops and CI.
   workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 4,

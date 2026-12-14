@@ -1,10 +1,10 @@
 # WayHome
 
-> **New presentation:** the website now opens the continuous 16-slide story, with visuals on the left, Sprout in the center and brief copy on the right. Space advances the performance; **P** opens presenter controls, independent photo approvals, watch pairing and **Reset Presentation**. The older interactive prototype remains at `#/together`, the caregiver dashboard at `#/caregiver`, and the product overview at `#/overview`.
+> **New presentation:** the website now opens the continuous 14-slide stage story, with visuals on the left, Sprout in the center and brief copy on the right. Space advances the performance; **P** opens presenter controls, watch pairing and **Reset Presentation**. The older interactive prototype remains at `#/together`, the caregiver dashboard at `#/caregiver`, and the product overview at `#/overview`.
 
-The presentation watch kit is available from **P → First-time watch setup** and at `story/watch-kit/WayHome-watch-install.zip`. It contains compiled firmware, source, matching SD assets and installation instructions. Clarine must install and verify it on the physical watch. Website audio stays on the laptop. See [presentation guide](src/presentation/README.md) and [watch installation](firmware/wayhome-watch/PRESENTATION.md).
+The presentation watch kit is available from **P → First-time watch setup** and at `story/watch-kit/WayHome-watch-install.zip`. It contains compiled firmware, source, matching SD assets and installation instructions. Clarine must install and verify it on the physical watch. With supported paired firmware, Momo’s recorded voice plays on the watch; otherwise it plays on the laptop. See [presentation guide](src/presentation/README.md) and [watch installation](firmware/wayhome-watch/PRESENTATION.md).
 
-**Helping people find their way home.** A working, local-first Moonshot 101 prototype for a dementia-support companion and caregiver dashboard. Educational simulation, not a medical device. No real location tracking, calls, messages, emergency dispatch, authentication, paid APIs, or hardware.
+**Helping people find their way home.** A working, local-first Moonshot 101 prototype for a dementia-support companion and caregiver dashboard. Educational simulation, not a medical device. Location, calls, messages and emergency dispatch are simulated. Optional watch pairing and a connected demo phone are supported.
 
 ## Run on your laptop
 
@@ -35,7 +35,7 @@ Static hosting works without rewrite rules: the app uses hash routes (for exampl
 4. The final step demonstrates an alternate **simulated SOS**. No real emergency services are contacted.
 5. Open **Alerts** to see timestamps and mark requests read. **Reset presentation** starts the scenario again.
 
-For a side-by-side pitch, open `/#/together`: the wearable and the caregiver phone share one desktop viewport and respond to the same event at the same moment; on small screens they stack. To show the two interfaces on separate screens of the same browser instead, open `/#/companion` and `/#/caregiver` in two tabs on the same origin. Hold SOS on the wearable for two seconds (pointer or hold Space/Enter with focus on the button). The caregiver alert and digital twin synchronize via localStorage events. Separate browsers/devices are not connected; there is no backend. Simulated contact requests are recorded in the app only.
+For a side-by-side pitch, open `/#/together`: the wearable and the caregiver phone share one desktop viewport and respond to the same event at the same moment; on small screens they stack. To show the two interfaces on separate screens of the same browser instead, open `/#/companion` and `/#/caregiver` in two tabs on the same origin. Hold SOS on the wearable for two seconds (pointer or hold Space/Enter with focus on the button). The caregiver alert and digital twin synchronize via localStorage events. These two legacy views synchronize only within this browser. For separate devices, use **Connect phone** in the presentation to pair the dedicated `#/phone` app through the demo service; see [connected phone setup](CONNECTED_PHONE.md). Calls and emergency actions remain simulated.
 
 The **Demo Control Center** offers all nine scenario events plus reset. Full demo reset recreates fictional starting observations and is blocked during an unresolved S5; it preserves edited profiles and landmarks. Starting a normal walk changes the walking scenario only; it never reconnects the device or confirms wear. Device disconnection retains last known location and blocks simulated movement. Route progress is discrete demo movement, not real directions.
 
@@ -158,3 +158,14 @@ Open `#/together` (or Companion Mode) to use the wearer’s device beside a care
 `#/together` now fits the wearable and caregiver phone into one desktop viewport. Use the phone's **Caregiver phone section** selector for Contacts, Safety policy, Familiar landmarks, Memory Library, Activity history, or Settings. Phone panels scroll internally; smaller screens and zoomed layouts reflow vertically.
 
 Contacts use fictional sample numbers, format validation, permissions, escalation order and a final-required-caregiver guard. Policy settings operate on the existing check-in machine and only record simulated notifications. Optional Memory Journeys connect approved library content without grading. Memory and navigation approvals remain independent. Full details, changed modules, test results, demonstration steps and limitations: [CAREGIVER_UPGRADE.md](CAREGIVER_UPGRADE.md).
+
+## Connected caregiver phone (PWA)
+
+Use **Connect phone** in the presentation to create a QR-paired caregiver
+experience on another device. A Node session service synchronizes simulated
+calls, phone responses and slide summaries across independent browsers.
+The phone supports optional home-screen installation. Full local setup,
+cloud hosting, privacy boundaries and acceptance steps are in
+[CONNECTED_PHONE.md](CONNECTED_PHONE.md). The existing local-only routes and
+GitHub Pages deployment remain available; Pages needs a separately hosted relay
+for cross-device sessions.

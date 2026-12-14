@@ -34,6 +34,9 @@ beforeEach(() => {
   useTheatre.setState(useTheatre.getInitialState(), true);
   useVoiceSession.setState(useVoiceSession.getInitialState(), true);
   usePresentation.setState(usePresentation.getInitialState(), true);
+  prepareStoryPlaces();
+  for (const landmark of core().landmarks)
+    core().saveLandmark({ ...landmark, approved: true });
   useVoicePreferences.setState({
     routeIds: ["garden", "home"],
     inputMode: "theatre",
@@ -55,14 +58,27 @@ function to(id: string) {
 }
 it("follows the stage script: three product slides, four scenes, one closing", () => {
   expect(presentationSlides().map((s) => s.id)).toEqual([
-    "promise", "approach", "innovation",
-    "walk", "notice", "offer", "garden", "bakery", "gate", "call", "police", "arrive", "home",
+    "promise",
+    "approach",
+    "innovation",
+    "walk",
+    "notice",
+    "offer",
+    "garden",
+    "bakery",
+    "gate",
+    "call",
+    "police",
+    "arrive",
+    "home",
     "closing",
   ]);
   expect(presentationSlides().every((s) => s.body.length < 85)).toBe(true);
-  expect(presentationSlides().filter((s) => s.layout === "chapter").map((s) => s.eyebrow)).toEqual([
-    "Scene 01", "Scene 02", "Scene 03", "Scene 04",
-  ]);
+  expect(
+    presentationSlides()
+      .filter((s) => s.layout === "chapter")
+      .map((s) => s.eyebrow),
+  ).toEqual(["Scene 01", "Scene 02", "Scene 03", "Scene 04"]);
 });
 it("Momo follows the script and the Guide Home route: garden, bakery, then the blue gate", () => {
   prepareStoryPlaces();
@@ -71,8 +87,13 @@ it("Momo follows the script and the Guide Home route: garden, bakery, then the b
     if (v.lineId !== old.lineId && v.line) spoken.push(v.line);
   });
   to("notice");
-  expect(useVoiceSession.getState()).toMatchObject({ phase: "check-in", line: stageLines.okay });
-  expect(useCaregiverPopups.getState().popups[0]?.title).toBe("Mum may be lost");
+  expect(useVoiceSession.getState()).toMatchObject({
+    phase: "check-in",
+    line: stageLines.okay,
+  });
+  expect(useCaregiverPopups.getState().popups[0]?.title).toBe(
+    "Mum may be lost",
+  );
   to("offer");
   expect(useVoiceSession.getState().line).toBe(stageLines.dinner);
   to("garden");
@@ -118,7 +139,9 @@ it("reviewing earlier slides never replays a cue; restart returns to the opening
   to("offer");
   const lineId = useVoiceSession.getState().lineId;
   previousPresentation();
-  expect(flow().index).toBe(presentationSlides().findIndex((s) => s.id === "notice"));
+  expect(flow().index).toBe(
+    presentationSlides().findIndex((s) => s.id === "notice"),
+  );
   expect(useVoiceSession.getState().lineId).toBe(lineId);
   expect(nextPresentation()).toBe(true);
   expect(useVoiceSession.getState().lineId).toBe(lineId);
@@ -137,8 +160,16 @@ it("updated demo directions require fresh approval while caregiver directions st
   prepareStoryPlaces();
   const garden = core().landmarks.find((l) => l.id === "story-garden")!;
   const bakery = core().landmarks.find((l) => l.id === "story-bakery")!;
-  core().saveLandmark({ ...garden, approved: true, instruction: "Walk toward the green garden gate." });
-  core().saveLandmark({ ...bakery, approved: true, instruction: "Walk past the bench." });
+  core().saveLandmark({
+    ...garden,
+    approved: true,
+    instruction: "Walk toward the green garden gate.",
+  });
+  core().saveLandmark({
+    ...bakery,
+    approved: true,
+    instruction: "Walk past the bench.",
+  });
   prepareStoryPlaces();
   const revised = core().landmarks.find((l) => l.id === garden.id)!;
   expect(revised.instruction).toBe("Go straight to the garden gate.");
@@ -150,4 +181,20 @@ it("updated demo directions require fresh approval while caregiver directions st
   core().saveLandmark({ ...revised, approved: true });
   prepareStoryPlaces();
   expect(core().landmarks.find((l) => l.id === garden.id)?.approved).toBe(true);
+});
+
+it("the fixed script runs and repeats without approving or changing caregiver landmarks", () => {
+  for (const landmark of core().landmarks)
+    core().saveLandmark({ ...landmark, approved: false });
+  const before = core().landmarks;
+  to("closing");
+  expect(core().landmarks).toEqual(before);
+  expect(core().incident).toBeNull();
+  expect(restartPresentation()).toBe(true);
+  to("closing");
+  expect(
+    core()
+      .landmarks.filter((l) => l.id.startsWith("story-"))
+      .every((l) => !l.approved),
+  ).toBe(true);
 });

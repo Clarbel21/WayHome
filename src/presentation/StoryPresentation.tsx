@@ -1,3 +1,8 @@
+import {
+  PresenterPhoneButton,
+  usePresenterPhone,
+} from "../connected/PresenterPhone";
+import { useConnection } from "../connected/session";
 import { Link } from "react-router-dom";
 import {
   SproutConnectButton,
@@ -18,7 +23,7 @@ import {
 } from "lucide-react";
 import { VoiceCompanion, type VoiceWatchHandle } from "./VoiceCompanion";
 import { VoiceControls } from "./VoiceControls";
-import { navigable, useStore } from "../store";
+import { useStore } from "../store";
 import { ResolveSOSButton } from "../components/ResolveSOSButton";
 import { SOSButton } from "../components/SOSButton";
 import { installDisorientation, stopReplay } from "../disorientation";
@@ -181,20 +186,22 @@ function LiveDevice({
 }
 
 export function StoryPresentation() {
+  usePresenterPhone();
+  const remoteRevision = useConnection((s) => s.snapshot?.revision);
+  const phoneConnection = useConnection((s) => s.status);
+  const [phonePanel, setPhonePanel] = useState(false);
   const flow = usePresentation(),
     theatre = useTheatre(),
     core = useStore(),
     voice = useVoiceSession();
   const [necklace, setNecklace] = useState(false);
   const [presenter, setPresenter] = useState(false);
-  const presenterPanel = useRef<HTMLElement>(null);
-  const routeReviewRequested = useRef(false);
-  const preferredRoute = useVoicePreferences((s) => s.routeIds);
+  const liveVoice = useVoicePreferences((s) => s.inputMode === "live");
   const watchStatus = useWatchLink((s) => s.status);
   useEffect(() => presentationWatch.start(), []);
   useEffect(() => {
-    presentationWatch.setInputEnabled(!presenter);
-  }, [presenter]);
+    presentationWatch.setInputEnabled(!presenter && !phonePanel);
+  }, [presenter, phonePanel]);
   const [imageError, setImageError] = useState(false);
   const stage = useRef<HTMLElement>(null),
     device = useRef<HTMLDivElement>(null);
@@ -202,20 +209,23 @@ export function StoryPresentation() {
     current = slides[flow.index] || slides[0];
   const interrupted = presentationInterrupted();
   const landmark = currentLandmark();
-  const direction = voice.phase === "direction" && showingLandmarkPhoto(voice) &&
-    current.id === `direction-${landmark?.id}` ? landmark : undefined;
-  const turn = direction?.instruction.match(/^(Go straight|Turn left|Turn right)\b/i)?.[0];
-  const TurnIcon = turn?.toLowerCase() === "turn left"
-    ? ArrowLeft
-    : turn?.toLowerCase() === "turn right" ? ArrowRight : ArrowUp;
+  const direction =
+    voice.phase === "direction" &&
+    showingLandmarkPhoto(voice) &&
+    current.id === `direction-${landmark?.id}`
+      ? landmark
+      : undefined;
+  const turn = direction?.instruction.match(
+    /^(Go straight|Turn left|Turn right)\b/i,
+  )?.[0];
+  const TurnIcon =
+    turn?.toLowerCase() === "turn left"
+      ? ArrowLeft
+      : turn?.toLowerCase() === "turn right"
+        ? ArrowRight
+        : ArrowUp;
   const incident = !!core.incident && core.incident.stage !== "resolved";
   const locked = flow.routeIds.length > 0;
-  const routeIds = locked ? flow.routeIds : preferredRoute;
-  const routeNeedsReview = routeIds.some((id) => {
-    const place = core.landmarks.find((landmark) => landmark.id === id);
-    return !place || !navigable(place) || !place.photo.trim() ||
-      !place.instruction.trim();
-  });
   const hold = presentationAdvanceHold(flow, slides);
   const routeNeedsRetry = presentationRouteNeedsRetry(flow, slides);
   const cue = presentationNextCue(
@@ -223,19 +233,6 @@ export function StoryPresentation() {
     slides[flow.index + 1],
     flow.index < flow.furthest,
   );
-  function openRouteReview() {
-    routeReviewRequested.current = true;
-    setPresenter(true);
-  }
-  useLayoutEffect(() => {
-    if (!presenter || !routeReviewRequested.current) return;
-    routeReviewRequested.current = false;
-    const summary = presenterPanel.current?.querySelector<HTMLElement>(
-      "details.voice-route-review summary",
-    );
-    summary?.focus();
-    summary?.scrollIntoView({ block: "start" });
-  }, [presenter]);
   useEffect(() => {
     prepareStoryPlaces();
   }, []);
@@ -245,6 +242,7 @@ export function StoryPresentation() {
       flow.index !== flow.furthest ||
       interrupted ||
       presenter ||
+      phonePanel ||
       voice.paused ||
       !canAdvancePresentation() ||
       document.hidden
@@ -266,14 +264,20 @@ export function StoryPresentation() {
     presenter,
     voice.paused,
     watchStatus,
+    remoteRevision,
+    phoneConnection,
+    phonePanel,
   ]);
   useLayoutEffect(() => {
     installDisorientation();
     const key = (event: KeyboardEvent) => {
       const target = event.target;
       if (
-        event.repeat || event.isComposing || event.metaKey ||
-        event.ctrlKey || event.altKey
+        event.repeat ||
+        event.isComposing ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
       )
         return;
       if (
@@ -292,6 +296,7 @@ export function StoryPresentation() {
       }
       if (
         presenter ||
+        phonePanel ||
         (target instanceof Element && target.closest("button,a,summary"))
       )
         return;
@@ -307,7 +312,7 @@ export function StoryPresentation() {
     return () => {
       window.removeEventListener("keydown", key);
     };
-  }, [presenter]);
+  }, [presenter, phonePanel]);
   useEffect(
     () => () => {
       stopReplay();
@@ -361,6 +366,7 @@ export function StoryPresentation() {
               <span className="journey-form-name">Necklace</span>
             </button>
           </div>
+          <PresenterPhoneButton onOpenChange={setPhonePanel} />
           <SproutConnectButton onDetails={() => setPresenter(true)} />
           {incident && (
             <button
@@ -435,7 +441,9 @@ export function StoryPresentation() {
               aria-label="Next slide"
               title="Next slide · Space"
               aria-describedby={
-                !interrupted && (hold || cue) ? "presentation-next-cue" : undefined
+                !interrupted && (hold || cue)
+                  ? "presentation-next-cue"
+                  : undefined
               }
               disabled={flow.index === slides.length - 1 || presenter || !!hold}
               onClick={(event) => {
@@ -464,7 +472,12 @@ export function StoryPresentation() {
                 </>
               ) : direction ? (
                 <>
-                  {turn ? <TurnIcon className="journey-direction-icon" aria-hidden="true" /> : null}
+                  {turn ? (
+                    <TurnIcon
+                      className="journey-direction-icon"
+                      aria-hidden="true"
+                    />
+                  ) : null}
                   {turn || "Follow the landmark"}
                 </>
               ) : (
@@ -481,16 +494,24 @@ export function StoryPresentation() {
                 : direction
                   ? direction.instruction
                   : current.landmarkId
-                  ? landmark?.name || current.body
-                  : current.body}
+                    ? landmark?.name || current.body
+                    : current.body}
             </p>
             {!interrupted && (hold || cue) && (
-              <p className="journey-next-cue" id="presentation-next-cue" aria-live="polite">
+              <p
+                className="journey-next-cue"
+                id="presentation-next-cue"
+                aria-live="polite"
+              >
                 {hold || cue}
               </p>
             )}
             {!interrupted && routeNeedsRetry && (
-              <button type="button" className="journey-review" onClick={retryPresentationRoute}>
+              <button
+                type="button"
+                className="journey-review"
+                onClick={retryPresentationRoute}
+              >
                 Retry this landmark
               </button>
             )}
@@ -500,11 +521,13 @@ export function StoryPresentation() {
             {(flow.message || theatre.error || voice.blocked) &&
               !interrupted && (
                 <div className="journey-inline-error" role="status">
-                  {!hold && <p>{flow.message || theatre.error || voice.blocked}</p>}
-                  {voice.phase === "waiting" && (
+                  {!hold && (
+                    <p>{flow.message || theatre.error || voice.blocked}</p>
+                  )}
+                  {liveVoice && voice.phase === "waiting" && (
                     <button
                       className="journey-review"
-                      onClick={openRouteReview}
+                      onClick={() => setPresenter(true)}
                     >
                       Review route & device
                     </button>
@@ -526,7 +549,7 @@ export function StoryPresentation() {
         </section>
       </main>
       {presenter && (
-        <aside className="journey-presenter" aria-label="Presenter controls" ref={presenterPanel}>
+        <aside className="journey-presenter" aria-label="Presenter controls">
           <div className="journey-presenter-heading">
             <strong>Presenter</strong>
             <button
@@ -539,9 +562,9 @@ export function StoryPresentation() {
           </div>
           <p>
             Follow Next slide on the website. Space, Right Arrow, and a short
-            press on the paired watch advance the same cue. The first press on
-            a photo confirms recognition, and the next confirms arrival.
-            Use Left Arrow to review earlier slides.
+            press on the paired watch advance the same cue. The fixed demo
+            follows the garden, bakery and blue gate. Use Left Arrow to review
+            earlier slides.
           </p>
           {theatre.actor && (
             <p className="journey-actor">
@@ -585,17 +608,21 @@ export function StoryPresentation() {
           >
             Replay current voice
           </button>
-          <VoiceControls routeLocked={locked} onRetryRoute={() => {
-            if (!routeNeedsRetry) {
-              restartSupport();
-              return;
-            }
-            if (retryPresentationRoute()) setPresenter(false);
-          }} />
+          <VoiceControls
+            showRouteControls={liveVoice}
+            routeLocked={locked}
+            onRetryRoute={() => {
+              if (!routeNeedsRetry) {
+                restartSupport();
+                return;
+              }
+              if (retryPresentationRoute()) setPresenter(false);
+            }}
+          />
           <p className="journey-limits">
             All location, pulse, calls and emergency actions are staged. No real
-            dispatch. Landmark recognition never resolves SOS. Navigation
-            approval is separate.
+            dispatch. The fixed demo route needs no setup. Any SOS still
+            requires explicit caregiver resolution.
           </p>
         </aside>
       )}

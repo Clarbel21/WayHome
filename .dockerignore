@@ -1,0 +1,10 @@
+.git
+node_modules
+dist
+.wayhome-local
+AGENTS.md
+.env*
+test-results
+playwright-report
+firmware
+original-backup

@@ -18,7 +18,7 @@ export async function goToSlide(page: Page, id: string) {
       .getAttribute("data-slide");
     if (current === id) return;
     if (current === "sos") await page.clock.runFor(3050);
-    else await page.keyboard.press("Space");
+    else await page.getByRole("button", { name: "Next slide", exact: true }).click();
   }
   await expect(page.locator(".journey-stage")).toHaveAttribute(
     "data-slide",

@@ -1,3 +1,4 @@
+import { registerPwa } from "./connected/pwa";
 import { StrictMode, Component } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -31,6 +32,7 @@ class ErrorBoundary extends Component<
     );
   }
 }
+registerPwa();
 installActivityLogger();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

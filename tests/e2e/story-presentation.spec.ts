@@ -59,22 +59,34 @@ test("Space traverses product slides before the usual walk and nothing auto-adva
   );
   expect(await page.evaluate(() => (window as any).__micStarts || 0)).toBe(0);
 });
-test("the website explains the next script cue without any route approval", async ({
+test("the website explains the next script cue without route setup", async ({
   page,
 }) => {
   const next = page.getByRole("button", { name: "Next slide", exact: true });
   await next.click();
   await next.click();
-  await expect(page.getByText("Next starts the usual walk.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Next starts the usual walk.", { exact: true }),
+  ).toBeVisible();
   await next.click();
-  await expect(page.getByText("Next: the watch buzzes and Momo asks “Are you okay?”", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Next: the watch buzzes and Momo asks “Are you okay?”", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await next.click();
   await next.click();
-  await expect(page.getByText("Next: Home opens and shows the garden.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Next: Home opens and shows the garden.", { exact: true }),
+  ).toBeVisible();
   await next.click();
   await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
   await next.click();
-  await expect(page.getByText("Next shows the blue gate and the direction.", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Next shows the blue gate and the direction.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await next.click();
   await expect(slide(page)).toHaveAttribute("data-slide", "gate");
   await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
@@ -108,34 +120,38 @@ test("Watch and Necklace preserve the same state and actual attachment observati
   });
   expect(after).toEqual(before);
 });
-test("P opens operator tools while the audience view stays short; route selection locks after starting", async ({
-  page,
-}) => {
+test("P keeps route setup out of the fixed presentation", async ({ page }) => {
   await page.keyboard.press("p");
   await expect(
     page.getByRole("complementary", { name: "Presenter controls" }),
   ).toBeVisible();
+  await expect(
+    page.getByText("Review the three photo landmarks", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Review the fictional church route", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Use three-photo route", { exact: true }),
+  ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Close presenter settings", exact: true })
     .click();
-  await forward(page, 1);
-  await page.keyboard.press("p");
-  await page
-    .getByText("Review the fictional church route", { exact: true })
-    .click();
   await expect(
-    page.getByRole("button", {
-      name: "Use existing familiar route",
-      exact: true,
-    }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Review demo route", exact: true }),
+  ).toHaveCount(0);
+  await forward(page, 6);
+  await expect(slide(page)).toHaveAttribute("data-slide", "garden");
 });
+
 test("Back only reviews slides and does not rewind a watch interaction", async ({
   page,
 }) => {
   await forward(page, 5);
   const line = await page.locator(".voice-watch .sr-only").textContent();
-  expect(line).toBe("It's almost dinner time. Would you like help getting home?");
+  expect(line).toBe(
+    "It's almost dinner time. Would you like help getting home?",
+  );
   await page.keyboard.press("ArrowLeft");
   await expect(slide(page)).toHaveAttribute("data-slide", "notice");
   await forward(page, 1);
@@ -200,14 +216,7 @@ for (const width of [390, 320])
     });
   });
 
-for (const id of [
-  "approach",
-  "innovation",
-  "walk",
-  "notice",
-  "call",
-  "home",
-]) {
+for (const id of ["approach", "innovation", "walk", "notice", "call", "home"]) {
   test(`structured layout ${id} fits the projector`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (let i = 0; i < 15; i++) {

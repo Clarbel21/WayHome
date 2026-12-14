@@ -6,4 +6,11 @@ test-results/
 
 # Generated Arduino build output (ELF, maps, full-flash images)
 firmware/**/build/
+
+# Deployment credentials are always local
+.env
+.env.*
+!.env.example
+
+.vercel/
 watch-voice/

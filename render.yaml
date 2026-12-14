@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: wayhome-connected-demo
+    runtime: node
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    numInstances: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24"

@@ -15,9 +15,11 @@ import {
 export function VoiceControls({
   routeLocked = false,
   onRetryRoute = restartSupport,
+  showRouteControls = true,
 }: {
   routeLocked?: boolean;
   onRetryRoute?: () => void;
+  showRouteControls?: boolean;
 }) {
   const core = useStore();
   const voice = useVoiceSession();
@@ -27,7 +29,8 @@ export function VoiceControls({
   return (
     <details className="voice-controls" open>
       <summary>
-        Voice & route controls <span>Demo</span>
+        {showRouteControls ? "Voice & route controls" : "Voice controls"}{" "}
+        <span>Demo</span>
       </summary>
       <div className="voice-controls-body">
         <p className="voice-runtime-status" role="status">
@@ -122,125 +125,132 @@ export function VoiceControls({
             </button>
           </div>
         </details>
-        <details className="voice-route-review" open>
-          <summary>Review the three photo landmarks</summary>
-          <p>
-            AI-generated fictional places. Review each image and instruction,
-            then separately approve it for navigation. These approvals never
-            certify the wearer is safe.
-          </p>
-          {storyPlaces.map((place) => {
-            const landmark = core.landmarks.find((l) => l.id === place.id);
-            return (
-              landmark && (
-                <div className="journey-route-card" key={place.id}>
-                  <img src={landmark.photo} alt={landmark.name} />
-                  <strong>{landmark.name}</strong>
-                  <p>{landmark.instruction}</p>
+        {showRouteControls && (
+          <>
+            <details className="voice-route-review" open>
+              <summary>Review the three photo landmarks</summary>
+              <p>
+                AI-generated fictional places. Review each image and
+                instruction, then separately approve it for navigation. These
+                approvals never certify the wearer is safe.
+              </p>
+              {storyPlaces.map((place) => {
+                const landmark = core.landmarks.find((l) => l.id === place.id);
+                return (
+                  landmark && (
+                    <div className="journey-route-card" key={place.id}>
+                      <img src={landmark.photo} alt={landmark.name} />
+                      <strong>{landmark.name}</strong>
+                      <p>{landmark.instruction}</p>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={landmark.approved}
+                          onChange={(e) =>
+                            core.saveLandmark({
+                              ...landmark,
+                              approved: e.target.checked,
+                            })
+                          }
+                        />
+                        Approve {landmark.name} for navigation
+                      </label>
+                    </div>
+                  )
+                );
+              })}
+              <button
+                type="button"
+                disabled={routeLocked}
+                onClick={() =>
+                  useVoicePreferences.setState({ routeIds: DEFAULT_ROUTE })
+                }
+              >
+                Use three-photo route
+              </button>
+              {voice.phase === "waiting" && (
+                <button type="button" onClick={onRetryRoute}>
+                  Retry reviewed route with SOS still active
+                </button>
+              )}
+            </details>
+            <details className="voice-route-review">
+              <summary>Review the fictional church route</summary>
+              <p>
+                This generated place belongs to a staged route. It is not a real
+                location reading. Review its image and instruction separately
+                before navigation use.
+              </p>
+              <img
+                src={`${import.meta.env.BASE_URL}story/church-landmark-v1.png`}
+                alt="Fictional stone church with a square bell tower and green arched door"
+              />
+              {!church ? (
+                <button type="button" onClick={prepareChurch}>
+                  Add church as an unapproved draft
+                </button>
+              ) : (
+                <>
+                  <p>
+                    <strong>Instruction:</strong> {church.instruction}
+                  </p>
                   <label>
                     <input
                       type="checkbox"
-                      checked={landmark.approved}
-                      onChange={(e) =>
+                      checked={church.approved}
+                      onChange={(event) =>
                         core.saveLandmark({
-                          ...landmark,
-                          approved: e.target.checked,
+                          ...church,
+                          approved: event.target.checked,
                         })
                       }
-                    />
-                    Approve {landmark.name} for navigation
+                    />{" "}
+                    Separately approve this landmark for navigation
                   </label>
-                </div>
-              )
-            );
-          })}
-          <button
-            type="button"
-            disabled={routeLocked}
-            onClick={() =>
-              useVoicePreferences.setState({ routeIds: DEFAULT_ROUTE })
-            }
-          >
-            Use three-photo route
-          </button>
-          {voice.phase === "waiting" && (
-            <button type="button" onClick={onRetryRoute}>
-              Retry reviewed route with SOS still active
-            </button>
-          )}
-        </details>
-        <details className="voice-route-review">
-          <summary>Review the fictional church route</summary>
-          <p>
-            This generated place belongs to a staged route. It is not a real
-            location reading. Review its image and instruction separately before
-            navigation use.
-          </p>
-          <img
-            src={`${import.meta.env.BASE_URL}story/church-landmark-v1.png`}
-            alt="Fictional stone church with a square bell tower and green arched door"
-          />
-          {!church ? (
-            <button type="button" onClick={prepareChurch}>
-              Add church as an unapproved draft
-            </button>
-          ) : (
-            <>
-              <p>
-                <strong>Instruction:</strong> {church.instruction}
-              </p>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={church.approved}
-                  onChange={(event) =>
-                    core.saveLandmark({
-                      ...church,
-                      approved: event.target.checked,
-                    })
-                  }
-                />{" "}
-                Separately approve this landmark for navigation
-              </label>
+                  <button
+                    type="button"
+                    disabled={
+                      routeLocked ||
+                      !navigable(church) ||
+                      !home ||
+                      !navigable(home)
+                    }
+                    onClick={() => {
+                      useVoicePreferences.setState({
+                        routeIds: [CHURCH_ID, "story-home"],
+                      });
+                      restartSupport();
+                    }}
+                  >
+                    Use reviewed church & home route
+                  </button>
+                </>
+              )}
               <button
                 type="button"
-                disabled={
-                  routeLocked || !navigable(church) || !home || !navigable(home)
-                }
+                disabled={routeLocked}
                 onClick={() => {
                   useVoicePreferences.setState({
-                    routeIds: [CHURCH_ID, "story-home"],
+                    routeIds: DEFAULT_ROUTE,
                   });
                   restartSupport();
                 }}
               >
-                Use reviewed church & home route
+                Use existing familiar route
               </button>
-            </>
-          )}
-          <button
-            type="button"
-            disabled={routeLocked}
-            onClick={() => {
-              useVoicePreferences.setState({
-                routeIds: DEFAULT_ROUTE,
-              });
-              restartSupport();
-            }}
-          >
-            Use existing familiar route
-          </button>
-          <p className="voice-route-selection">
-            Selected:{" "}
-            {prefs.routeIds
-              .map(
-                (id) =>
-                  core.landmarks.find((l) => l.id === id)?.name ||
-                  "Missing landmark",
-              )
-              .join(" → ")}
-          </p>
-        </details>
+              <p className="voice-route-selection">
+                Selected:{" "}
+                {prefs.routeIds
+                  .map(
+                    (id) =>
+                      core.landmarks.find((l) => l.id === id)?.name ||
+                      "Missing landmark",
+                  )
+                  .join(" → ")}
+              </p>
+            </details>
+          </>
+        )}
         <p className="voice-prototype-note">
           Browser speech may need microphone permission and internet access. No
           recordings or transcripts are saved by WayHome. Location, help

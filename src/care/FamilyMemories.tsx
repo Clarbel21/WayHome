@@ -12,7 +12,12 @@ import {
   type GameCardEdit,
 } from "../store";
 import { useLang, useT, translate, type TranslationKey } from "../i18n";
-import { putMedia, removeMedia, useMediaURL, validMedia } from "../memory/media";
+import {
+  putMedia,
+  removeMedia,
+  useMediaURL,
+  validMedia,
+} from "../memory/media";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CallMessageRecorder } from "./CallMessageRecorder";
 
@@ -212,7 +217,7 @@ function PersonForm({
     setBusy(false);
   };
   return (
-    <form className="cph-fm-form" onSubmit={submit}>
+    <form className="cph-fm-form" onSubmit={submit} aria-busy={busy}>
       <label className="cph-fm-field">
         <span>{t("careFamilyName")}</span>
         <input
@@ -253,9 +258,14 @@ function PersonForm({
       )}
       <div className="cph-fm-actions">
         <button type="submit" className="cph-fm-save" disabled={busy}>
-          {t("careFamilySave")}
+          {t(busy ? "careFamilySaving" : "careFamilySave")}
         </button>
-        <button type="button" className="cph-fm-cancel" onClick={onCancel}>
+        <button
+          type="button"
+          className="cph-fm-cancel"
+          onClick={onCancel}
+          disabled={busy}
+        >
           {t("careFamilyCancel")}
         </button>
       </div>
@@ -296,7 +306,7 @@ function PlaceForm({
     setBusy(false);
   };
   return (
-    <form className="cph-fm-form" onSubmit={submit}>
+    <form className="cph-fm-form" onSubmit={submit} aria-busy={busy}>
       <label className="cph-fm-field">
         <span>{t("careFamilyMemoryLine")}</span>
         <input
@@ -321,9 +331,14 @@ function PlaceForm({
       )}
       <div className="cph-fm-actions">
         <button type="submit" className="cph-fm-save" disabled={busy}>
-          {t("careFamilySave")}
+          {t(busy ? "careFamilySaving" : "careFamilySave")}
         </button>
-        <button type="button" className="cph-fm-cancel" onClick={onCancel}>
+        <button
+          type="button"
+          className="cph-fm-cancel"
+          onClick={onCancel}
+          disabled={busy}
+        >
           {t("careFamilyCancel")}
         </button>
       </div>
@@ -443,7 +458,8 @@ export function FamilyMemories() {
       if (typeof photoId === "string") void removeMedia(photoId);
       return t("careFamilyErrorName");
     }
-    if (contact.photoId && contact.photoId !== photoId) void removeMedia(contact.photoId);
+    if (photoId !== undefined && contact.photoId && contact.photoId !== photoId)
+      void removeMedia(contact.photoId);
     setNotice(t("careFamilySaved"));
     setOpen(null);
     return null;
@@ -477,7 +493,7 @@ export function FamilyMemories() {
       if (typeof photoId === "string") void removeMedia(photoId);
       return t("careFamilyErrorLine");
     }
-    if (current.photoId && current.photoId !== photoId)
+    if (photoId !== undefined && current.photoId && current.photoId !== photoId)
       void removeMedia(current.photoId);
     setNotice(t("careFamilySaved"));
     setOpen(null);
@@ -495,11 +511,7 @@ export function FamilyMemories() {
         open={open === key}
         onToggle={() => setOpen(open === key ? null : key)}
         thumb={
-          <Preview
-            mediaId={edit.photoId}
-            fallback={card.photo}
-            alt={title}
-          />
+          <Preview mediaId={edit.photoId} fallback={card.photo} alt={title} />
         }
         title={title}
         subtitle={line}
@@ -520,7 +532,11 @@ export function FamilyMemories() {
         <h3>{t("careFamilyTitle")}</h3>
         <p>{t("careFamilyDetail")}</p>
       </header>
-      <div className="cph-family-tabs" role="tablist" aria-label={t("careFamilyTitle")}>
+      <div
+        className="cph-family-tabs"
+        role="tablist"
+        aria-label={t("careFamilyTitle")}
+      >
         <button
           type="button"
           role="tab"

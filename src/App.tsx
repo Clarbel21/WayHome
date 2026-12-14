@@ -1,3 +1,4 @@
+import { PhoneApp } from "./connected/PhoneApp";
 import { CareRuntime, Contacts, SafetyPolicy } from "./care/Tools";
 import { JourneyPlayer } from "./care/JourneyPlayer";
 import { Landmarks } from "./care/Landmarks";
@@ -1251,6 +1252,19 @@ function CaregiverRoutes() {
     </Shell>
   );
 }
+function AppRuntimes() {
+  const location = useLocation();
+  if (location.pathname === "/phone") return null;
+  return (
+    <>
+      <CheckInRuntime />
+      <FamilyCallRuntime />
+      <ZoneRuntime />
+      <SosRuntime />
+      <CareRuntime />
+    </>
+  );
+}
 function NotFound() {
   return (
     <div className="empty">
@@ -1267,12 +1281,9 @@ export default function App() {
     <HashRouter>
       <RouteFocus />
       <UpdateNotice />
-      <CheckInRuntime />
-      <FamilyCallRuntime />
-      <ZoneRuntime />
-      <SosRuntime />
-      <CareRuntime />
+      <AppRuntimes />
       <Routes>
+        <Route path="/phone" element={<PhoneApp />} />
         <Route path="/" element={<StoryPresentation />} />
         <Route path="/overview" element={<Landing />} />
         <Route path="/story" element={<StoryPresentation />} />

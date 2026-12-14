@@ -8,6 +8,7 @@ import { useStore } from "../store";
 import { useCaregiverPopups } from "../services/caregiverPopup";
 import { stageLines } from "./voiceScript";
 import { boundaryChime, useTheatre } from "./theatre";
+import { useConnection } from "../connected/session";
 import { useWatchVoice } from "./recordedSpeech";
 import {
   fingerprint,
@@ -59,10 +60,14 @@ let answerTimer: ReturnType<typeof setTimeout> | undefined;
 function startRinging() {
   stopRinging();
   // A watch with a speaker rings itself; the laptop stays quiet.
+  if (useConnection.getState().credentials?.role === "presenter") return;
   if (!useWatchVoice.getState().watchSpeaks) ringLaptop();
   answerTimer = setTimeout(() => {
     answerTimer = undefined;
-    if (useTheatre.getState().call === "ringing")
+    if (
+      useTheatre.getState().call === "ringing" &&
+      useConnection.getState().credentials?.role !== "presenter"
+    )
       useTheatre.setState({ call: "connected" });
   }, RING_ANSWER_MS);
 }
@@ -119,7 +124,11 @@ export const scriptCues: Record<ScriptCueId, ScriptCue> = {
     caption: "Momo notices a change",
     actor:
       "She passes the same corner twice and stops. The watch buzzes. After Momo, she says: “I think I'm lost.”",
-    notify: ["Mum may be lost", "She passed the same corner twice · simulated", true],
+    notify: [
+      "Mum may be lost",
+      "She passed the same corner twice · simulated",
+      true,
+    ],
   },
   offer: {
     phase: "check-in",
@@ -171,14 +180,19 @@ export const scriptCues: Record<ScriptCueId, ScriptCue> = {
     caption: "Her son calls the police",
     actor:
       "Son: “My mum is having trouble breathing. She's by the blue gate on Oak Street. Please send an ambulance.” He sends the photo of where she is. Demo only, no real call.",
-    notify: ["Police called", "Location photo sent · blue gate, Oak Street · demo only", true],
+    notify: [
+      "Police called",
+      "Location photo sent · blue gate, Oak Street · demo only",
+      true,
+    ],
   },
   arrive: {
     phase: "chat",
     line: "",
     call: "none",
     caption: "Help arrives",
-    actor: "Police officer: “Your son told us where you were. The ambulance is here.”",
+    actor:
+      "Police officer: “Your son told us where you were. The ambulance is here.”",
     notify: ["Help is with Mum", "Ambulance at Oak Street · demo only"],
   },
   home: {
@@ -199,10 +213,24 @@ export function playScriptCue(id: ScriptCueId) {
   const landmark = cue.photo
     ? useStore.getState().landmarks.find((l) => l.id === cue.photo)
     : undefined;
+  if (
+    cue.photo &&
+    (!landmark ||
+      !landmark.photo.trim() ||
+      !landmark.instruction.trim())
+  ) {
+    useTheatre.setState({
+      error:
+        "This demo photo is unavailable. Reload the presentation to restore the scene.",
+    });
+    return false;
+  }
   speakLine(cue.phase, cue.line, {
     paused: false,
     blocked: null,
-    route: landmark ? [{ id: landmark.id, fingerprint: fingerprint(landmark) }] : [],
+    route: landmark
+      ? [{ id: landmark.id, fingerprint: fingerprint(landmark) }]
+      : [],
     index: 0,
     confirmed: [],
     photoReady: !!landmark,
@@ -223,7 +251,9 @@ export function playScriptCue(id: ScriptCueId) {
   if (cue.notify) {
     const [title, body, urgent] = cue.notify;
     useCaregiverPopups.getState().notify(title, body, !!urgent);
-    useStore.getState().notifyCaregiver(`Stage script: ${title} — ${body}`, !!urgent);
+    useStore
+      .getState()
+      .notifyCaregiver(`Stage script: ${title} — ${body}`, !!urgent);
   }
   return true;
 }

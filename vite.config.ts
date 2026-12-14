@@ -12,6 +12,7 @@ const builtAt = new Date().toISOString();
 export default defineConfig({
   base: "./",
   plugins: [tailwindcss()],
+  server: { proxy: { "/api": "http://127.0.0.1:8787" } },
   define: {
     __WAYHOME_BUILD__: JSON.stringify(build),
     __WAYHOME_BUILT_AT__: JSON.stringify(builtAt),

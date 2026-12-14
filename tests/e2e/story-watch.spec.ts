@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { installVoiceHarness } from "./helpers/voiceHarness";
 import { installWatchHarness } from "./helpers/watchHarness";
-import { reviewPhotos } from "./helpers/presentation";
 const stage = (p: Page) => p.locator(".journey-stage");
 async function ready(p: Page) {
   await expect(p.locator(".story-page")).toHaveAttribute(
@@ -44,7 +43,6 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/#/story");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await reviewPhotos(page);
 });
 test("watch taps, Space and automatic guidance all share the same scenario; reset changes both sessions", async ({
   page,

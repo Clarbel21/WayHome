@@ -1,0 +1,12 @@
+.git
+.git/**
+.vercel
+.wayhome-local
+AGENTS.md
+node_modules
+.env*
+playwright-report
+test-results
+firmware
+original-backup
+docs

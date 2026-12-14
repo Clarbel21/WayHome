@@ -2,12 +2,14 @@
 
 The site opens this presentation by default; `/#/story` remains a direct link.
 The older interactive stage is at `/#/together`, the caregiver at `/#/caregiver`
-and the product overview at `/#/overview`; P links to each. Product slides, companionship and SOS support now form one
-ordered journey. There is no scenario picker or separate slide app.
+and the product overview at `/#/overview`; P links to each. The current 14-slide
+story follows the team's four-scene stage script and includes the connected phone.
 
-- Space / Right advances one slide or acting cue. Only the staged caregiver response advances automatically, after three seconds; opening presenter tools or hiding the page suspends it. A newer SOS cancels that transition.
+- Space / Right advances one slide or acting cue. The staged call connects after
+  four seconds when standalone. With a phone paired, its current answer enables
+  Next; the deck does not skip ahead automatically. A new SOS interrupts it.
 - Left reviews earlier slides without replaying actions or rewinding the watch.
-- P opens the presenter panel. Voice diagnostics, actor notes, route approval,
+- P opens the presenter panel. Voice diagnostics, actor notes,
   voice replay, restart and caregiver resolution live there, outside the audience
   view. Space does not hijack inputs, focused controls, or caregiver dialogs.
 - Watch/Necklace changes only the pictured design. The same live display and
@@ -53,49 +55,18 @@ silently replaced with the old robotic voice.
 
 Every slide preserves the original image-left, centered-device, text-right composition.
 Three brief product pages introduce the product, how it works and its design innovation.
-The audience sees titles and short subtitles; detailed acting/technical notes live in P. Three scenario headings introduce **Casual Chatting**,
-**Leaving the Zone**, and **Help & the Way Home**. The default path has 16 slides, reduced from 22.
+The audience sees titles and short subtitles; acting notes live in P. After the
+three product slides come the walk, Momo noticing a repeated corner, the offer
+of help, garden, bakery, blue gate, call to Sam, police call, help arriving, home
+and the closing. The script uses staged observations and never changes actual
+device readings. The fixed fictional garden/bakery/blue-gate route needs no
+setup or approval prompts. Separate caregiver navigation approvals remain in
+live/interactive mode; rehearsing the script never changes those approvals.
 
-Casual Chatting has two warm spoken exchanges, including a fictional steady
-heartbeat and location inside a familiar area. These observations never assert
-that the wearer is healthy or safe. The boundary scene plays three quiet beeps,
-then speaks after 850 ms. That same cue suggests returning; there is no extra reminder slide. The third
-scene labels unusual pulse/movement as a script, offers SOS, and waits for Space
-to mirror the actress's completed physical hold. No website hold is required.
-It does not pretend the stage script is live multisensor detection.
-
-SOS records one real local incident. A short spoken acknowledgment fits within
-the three-second interval, then the first landmark photo appears automatically with the staged caregiver response. This
-interval represents the performance, not a response-time promise or a real call.
-Every landmark then takes two explicit presses: **I see it** reveals the spoken
-instruction; **I arrived** advances to the next photo. These cues never update GPS
-or device observations. Arrival at the last stop never resolves SOS.
-
-The default generated photo route is garden → bakery → home. New presentation
-landmarks have their own IDs and start unapproved. Press **P** before the show to
-review each photo/instruction and independently approve each for navigation.
-Older illustrated landmarks and their approvals are preserved. An old untouched
-four-illustration route preference migrates to this photo route; custom selections
-remain intact. The optional church route uses the generated home photo too.
-The route IDs lock at the first advance. Withdrawal of approval, changed content,
-missing images and device/GPS uncertainty still pause directions. A visible review
-action appears when blocked. After reviewing a blocked route, the presenter can
-explicitly retry with the same SOS still active. No alternative building is
-substituted for a failed photo.
-
-Image provenance and complete prompts: `public/story/landmarks/README.md`.
-
-All pulse/location/call/emergency data are staged. No real calls or dispatch.
-The existing core store remains the incident authority; D1 scoring and the firmware
-disorientation algorithm are unchanged. Legacy routes retain their existing watch. SOS remains active
-through refresh, completion and review of earlier slides. Nonurgent timers follow
-the established presenter-ownership contract while acting; SOS runtime continues.
-Physical hardware, real microphone quality and user-supplied videos remain outside
-this browser milestone.
-
-Use Node 22.12+. Verify with `npm test`, `npm run build -- --base=/WayHome/`, and
-`npx playwright test --config playwright.story.config.ts`. This isolated browser
-config uses port 5175; `/WayHome/` asset paths remain supported.
+The scripted call and emergency scenes do not create or resolve an SOS. A real
+SOS action in the prototype interrupts the story and still requires explicit
+caregiver resolution. Phone answers, location messages and arriving home cannot
+establish safety. See [connected phone operation](../../CONNECTED_PHONE.md).
 
 ## Physical presentation watch
 

@@ -21,7 +21,9 @@ test("the four scenes of the stage script play in order with Momo's lines and th
   page,
 }) => {
   await to(page, "walk");
-  await expect(page.getByRole("heading", { name: "The usual walk." })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "The usual walk." }),
+  ).toBeVisible();
   await expect(said(page)).toHaveText("");
   await to(page, "notice");
   await expect(watch(page)).toHaveAttribute("data-phase", "check-in");
@@ -34,8 +36,12 @@ test("the four scenes of the stage script play in order with Momo's lines and th
   await expect(said(page)).toHaveText("Walk to the blue gate, then turn left.");
   await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
   await to(page, "call");
-  await expect(page.getByRole("heading", { name: "A health emergency." })).toBeVisible();
-  await expect(page.locator(".voice-watch-photo")).not.toHaveClass(/is-present/);
+  await expect(
+    page.getByRole("heading", { name: "A health emergency." }),
+  ).toBeVisible();
+  await expect(page.locator(".voice-watch-photo")).not.toHaveClass(
+    /is-present/,
+  );
   const call = page.locator(".journey-call-card");
   await expect(call).toContainText("Calling Sam…");
   await expect(call).toContainText("On a call with Sam", { timeout: 7000 });
@@ -52,14 +58,20 @@ test("the four scenes of the stage script play in order with Momo's lines and th
   const core = await page.evaluate(async () => {
     const { useStore } = await import("/src/store.ts");
     const s = useStore.getState();
-    return { incident: s.incident, mode: s.mode, alerts: s.alerts.map((a) => a.title) };
+    return {
+      incident: s.incident,
+      mode: s.mode,
+      alerts: s.alerts.map((a) => a.title),
+    };
   });
   expect(core.incident).toBeNull();
   expect(core.mode).toBe("NORMAL");
   expect(core.alerts.some((t) => t.includes("Mum may be lost"))).toBe(true);
   expect(core.alerts.some((t) => t.includes("Police called"))).toBe(true);
 });
-test("presenter notes carry the actors' lines for each cue", async ({ page }) => {
+test("presenter notes carry the actors' lines for each cue", async ({
+  page,
+}) => {
   await to(page, "offer");
   await page.keyboard.press("p");
   await expect(page.locator(".journey-actor")).toContainText(
@@ -76,6 +88,10 @@ test("a real SOS hold during the script blocks Next until the caregiver resolves
   await page.keyboard.down("Space");
   await page.clock.runFor(3100);
   await page.keyboard.up("Space");
-  await expect(page.getByRole("heading", { name: "Support comes first." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next slide", exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole("heading", { name: "Support comes first." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Next slide", exact: true }),
+  ).toBeDisabled();
 });

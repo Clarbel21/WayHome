@@ -87,6 +87,7 @@ const en: Dict = {
   careFamilyPhoto: "Optional photo",
   careFamilyRemovePhoto: "Remove photo",
   careFamilySave: "Save",
+  careFamilySaving: "Saving…",
   careFamilyCancel: "Cancel",
   careFamilySaved: "Saved. The watch uses it now.",
   careFamilyHint: "One short line, up to 8 words.",
@@ -375,6 +376,7 @@ const id: Dict = {
   careFamilyPhoto: "Foto opsional",
   careFamilyRemovePhoto: "Hapus foto",
   careFamilySave: "Simpan",
+  careFamilySaving: "Menyimpan…",
   careFamilyCancel: "Batal",
   careFamilySaved: "Tersimpan. Jam tangan langsung menggunakannya.",
   careFamilyHint: "Satu kalimat pendek, maksimal 8 kata.",
@@ -627,10 +629,11 @@ const watchNotes: Record<string, Record<Lang, string>> = {
     en: "I'm here with you.",
     id: "Aku di sini bersamamu.",
   },
-  "Thank you for telling me. Your caregiver still needs to review the safety concern.": {
-    en: "Let's wait for family.",
-    id: "Kita tunggu keluarga.",
-  },
+  "Thank you for telling me. Your caregiver still needs to review the safety concern.":
+    {
+      en: "Let's wait for family.",
+      id: "Kita tunggu keluarga.",
+    },
   "Let's take one step together.": {
     en: "Let's take one step together.",
     id: "Ayo satu langkah bersama.",
@@ -639,10 +642,11 @@ const watchNotes: Record<string, Record<Lang, string>> = {
     en: "I'll guide you · Demo",
     id: "Aku pandu kamu · Demo",
   },
-  "Guidance is paused while your caregiver reviews the current concern. I can't confirm the route.": {
-    en: "Let's pause here.",
-    id: "Kita berhenti sebentar.",
-  },
+  "Guidance is paused while your caregiver reviews the current concern. I can't confirm the route.":
+    {
+      en: "Let's pause here.",
+      id: "Kita berhenti sebentar.",
+    },
   "That's okay. We'll stop these directions. Your family can help.": {
     en: "Let's stop here.",
     id: "Kita berhenti di sini.",
@@ -663,10 +667,11 @@ const watchNotes: Record<string, Record<Lang, string>> = {
     en: "We've stopped the walk.",
     id: "Kita sudah berhenti.",
   },
-  "This landmark was withdrawn. Directions have stopped. Please contact your family.": {
-    en: "Let's call family.",
-    id: "Ayo telepon keluarga.",
-  },
+  "This landmark was withdrawn. Directions have stopped. Please contact your family.":
+    {
+      en: "Let's call family.",
+      id: "Ayo telepon keluarga.",
+    },
 };
 
 export function noteText(lang: Lang, note: string) {

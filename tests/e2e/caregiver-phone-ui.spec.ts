@@ -18,15 +18,22 @@ async function expectClearNavMargin(page: Page, label: string) {
   await scroll(page).evaluate((element) => {
     element.scrollTop = 0;
   });
-  const today = await page.locator(".cph-today").boundingBox();
-  const nav = await page.locator(".cph-nav").boundingBox();
-  expect(today, `${label}: Today must be laid out`).not.toBeNull();
-  expect(nav, `${label}: phone navigation must be visible`).not.toBeNull();
-  const gap = nav!.y - (today!.y + today!.height);
-  expect(
-    gap,
-    `${label}: need at least ${NAV_CLEARANCE}px above the nav, measured ${gap.toFixed(1)}px`,
-  ).toBeGreaterThanOrEqual(NAV_CLEARANCE - 0.5);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const today = document
+            .querySelector(".cph-today")
+            ?.getBoundingClientRect();
+          const nav = document
+            .querySelector(".cph-nav")
+            ?.getBoundingClientRect();
+          if (!today?.height || !nav?.height) return -Infinity;
+          return nav.y - (today.y + today.height);
+        }),
+      { message: `${label}: need at least ${NAV_CLEARANCE}px above the nav` },
+    )
+    .toBeGreaterThanOrEqual(NAV_CLEARANCE - 0.5);
 }
 
 async function resetDemo(page: Page) {
@@ -49,21 +56,26 @@ test("Today follows the caregiver reading order and clears the nav", async ({
   const blocks = [".cph-hero", ".cph-actions", ".cph-mode", ".cph-summary"];
   for (const size of sizes) {
     await page.setViewportSize(size);
-    const boxes = [];
-    for (const selector of blocks) {
-      const box = await page.locator(selector).boundingBox();
-      expect(
-        box,
-        `${selector} must be visible at ${size.width}`,
-      ).not.toBeNull();
-      boxes.push(box!);
-    }
-    for (let i = 1; i < boxes.length; i += 1) {
-      expect(
-        boxes[i].y,
-        `${blocks[i]} must sit below ${blocks[i - 1]} without overlap`,
-      ).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 1);
-    }
+    // Read all cards in one frame; ResizeObserver updates the phone zoom
+    // after a viewport change, so independently sampled rectangles can differ.
+    await expect
+      .poll(
+        () =>
+          page.evaluate((selectors) => {
+            const boxes = selectors.map((selector) =>
+              document.querySelector(selector)?.getBoundingClientRect(),
+            );
+            if (boxes.some((box) => !box || box.width <= 0 || box.height <= 0))
+              return -Infinity;
+            return Math.min(
+              ...boxes
+                .slice(1)
+                .map((box, i) => box!.y - (boxes[i]!.y + boxes[i]!.height)),
+            );
+          }, blocks),
+        { message: `Today cards must follow reading order at ${size.width}` },
+      )
+      .toBeGreaterThanOrEqual(-1);
     await expectClearNavMargin(
       page,
       `calm Today at ${size.width}x${size.height}`,
@@ -334,12 +346,16 @@ test("every Today state keeps an 8px clear margin above the nav", async ({
     await expect(phone(page).getByRole("timer")).toBeVisible();
     await expectClearNavMargin(page, `SOS countdown at ${label}`);
     const actions = phone(page).locator(".cph-sos-actions");
-    expect(await actions.evaluate((row) => {
-      const bounds = row.getBoundingClientRect();
-      return Array.from(row.querySelectorAll("button")).every((button) => {
-        const rect = button.getBoundingClientRect();
-        return rect.left >= bounds.left - 0.5 && rect.right <= bounds.right + 0.5;
-      });
-    })).toBe(true);
+    expect(
+      await actions.evaluate((row) => {
+        const bounds = row.getBoundingClientRect();
+        return Array.from(row.querySelectorAll("button")).every((button) => {
+          const rect = button.getBoundingClientRect();
+          return (
+            rect.left >= bounds.left - 0.5 && rect.right <= bounds.right + 0.5
+          );
+        });
+      }),
+    ).toBe(true);
   }
 });

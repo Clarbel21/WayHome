@@ -1,3 +1,4 @@
+import { remoteCallHold } from "../connected/session";
 import { canAdvancePresentation } from "./presentationGuard";
 import { create } from "zustand";
 import { useStore } from "../store";
@@ -8,7 +9,7 @@ import {
   useVoicePreferences,
   useVoiceSession,
 } from "./voiceModel";
-import { playScriptCue, type ScriptCueId } from "./scriptStory";
+import { playScriptCue, scriptCues, type ScriptCueId } from "./scriptStory";
 import {
   startTheatre,
   advanceTheatre,
@@ -47,7 +48,9 @@ const slide = (
 });
 // The route argument is kept for the presenter's route tools; the stage
 // script itself always uses the blue gate (scriptStory.ts).
-export function buildPresentation(_routeIds: string[] = []): PresentationSlide[] {
+export function buildPresentation(
+  _routeIds: string[] = [],
+): PresentationSlide[] {
   const scene = (
     id: ScriptCueId,
     title: [string, string],
@@ -81,16 +84,80 @@ export function buildPresentation(_routeIds: string[] = []): PresentationSlide[]
       "idea",
       { layout: "overview", eyebrow: "Our innovation" },
     ),
-    scene("walk", ["The usual", "walk."], "She walks Biscuit and shows a friend her son's photo.", "company", "Scene 01", "chapter"),
-    scene("notice", ["Momo notices", "a change."], "She passes the same corner twice. Her son's phone: “Mum may be lost.”", "boundary", "Scene 02", "chapter"),
-    scene("offer", ["Help getting", "home?"], "Momo checks in and offers to guide her home.", "boundary", "Momo notices a change"),
-    scene("garden", ["Past the", "garden."], "Home shows a familiar photo and one simple direction.", "support", "Guide me home / 01"),
-    scene("bakery", ["Left at the", "bakery."], "One familiar place at a time.", "support", "Guide me home / 02"),
-    scene("gate", ["Walk to the", "blue gate."], "Then turn left. Home is close.", "support", "Guide me home / 03"),
-    scene("call", ["A health", "emergency."], "Dizzy at the blue gate, she calls her son.", "support", "Scene 03", "chapter"),
-    scene("police", ["Her son", "calls the police."], "He sends them a photo of where she is: the blue gate on Oak Street.", "support", "A health emergency"),
-    scene("arrive", ["Help", "arrives."], "A police officer finds her by the blue gate.", "support", "A health emergency"),
-    scene("home", ["Back", "at home."], "She opens Game and picks her park.", "closing", "Scene 04", "chapter"),
+    scene(
+      "walk",
+      ["The usual", "walk."],
+      "She walks Biscuit and shows a friend her son's photo.",
+      "company",
+      "Scene 01",
+      "chapter",
+    ),
+    scene(
+      "notice",
+      ["Momo notices", "a change."],
+      "She passes the same corner twice. Her son's phone: “Mum may be lost.”",
+      "boundary",
+      "Scene 02",
+      "chapter",
+    ),
+    scene(
+      "offer",
+      ["Help getting", "home?"],
+      "Momo checks in and offers to guide her home.",
+      "boundary",
+      "Momo notices a change",
+    ),
+    scene(
+      "garden",
+      ["Past the", "garden."],
+      "Home shows a familiar photo and one simple direction.",
+      "support",
+      "Guide me home / 01",
+    ),
+    scene(
+      "bakery",
+      ["Left at the", "bakery."],
+      "One familiar place at a time.",
+      "support",
+      "Guide me home / 02",
+    ),
+    scene(
+      "gate",
+      ["Walk to the", "blue gate."],
+      "Then turn left. Home is close.",
+      "support",
+      "Guide me home / 03",
+    ),
+    scene(
+      "call",
+      ["A health", "emergency."],
+      "Dizzy at the blue gate, she calls her son.",
+      "support",
+      "Scene 03",
+      "chapter",
+    ),
+    scene(
+      "police",
+      ["Her son", "calls the police."],
+      "He sends them a photo of where she is: the blue gate on Oak Street.",
+      "support",
+      "A health emergency",
+    ),
+    scene(
+      "arrive",
+      ["Help", "arrives."],
+      "A police officer finds her by the blue gate.",
+      "support",
+      "A health emergency",
+    ),
+    scene(
+      "home",
+      ["Back", "at home."],
+      "She opens Game and picks her park.",
+      "closing",
+      "Scene 04",
+      "chapter",
+    ),
     slide(
       "closing",
       ["Home, with", "support."],
@@ -110,13 +177,16 @@ interface PresentationState {
   callReadyAt: number;
 }
 export const usePresentation = create<PresentationState>(() => ({
-  run: 0,
+  run: Date.now(),
   index: 0,
   furthest: 0,
   routeIds: [],
   message: "",
   callReadyAt: 0,
 }));
+export function scriptCallKey() {
+  return `script:${usePresentation.getState().run}`;
+}
 export function presentationSlides() {
   const state = usePresentation.getState();
   return buildPresentation(
@@ -153,6 +223,15 @@ export function presentationAdvanceHold(
     return "Wait for Sprout to synchronize, or reconnect it from the header.";
   if (state.index >= slides.length - 1 || state.index < state.furthest)
     return null;
+  if (slides[state.index]?.id === "call") {
+    const phoneHold = remoteCallHold(scriptCallKey());
+    if (phoneHold) return phoneHold;
+  }
+  if (slides[state.index]?.id === "sos") {
+    const i = useStore.getState().incident;
+    const phoneHold = remoteCallHold(i ? `${i.id}:${i.revision}` : null);
+    if (phoneHold) return phoneHold;
+  }
   if (slides[state.index]?.id === "sos" && Date.now() < state.callReadyAt)
     return "The staged caregiver response follows after three seconds.";
   const voice = useVoiceSession.getState();
@@ -170,9 +249,12 @@ export function presentationAdvanceHold(
 }
 
 function routeLandmarkId(slide: PresentationSlide | undefined) {
-  return slide?.landmarkId ?? (slide?.id.startsWith("direction-")
-    ? slide.id.slice("direction-".length)
-    : undefined);
+  return (
+    slide?.landmarkId ??
+    (slide?.id.startsWith("direction-")
+      ? slide.id.slice("direction-".length)
+      : undefined)
+  );
 }
 
 export function presentationRouteNeedsRetry(
@@ -181,6 +263,12 @@ export function presentationRouteNeedsRetry(
 ) {
   if (state.index !== state.furthest) return false;
   const slide = slides[state.index];
+  const scriptedPhoto = slide?.cue && scriptCues[slide.cue].photo;
+  if (scriptedPhoto)
+    return (
+      useVoiceSession.getState().phase !== "direction" ||
+      currentLandmark()?.id !== scriptedPhoto
+    );
   const id = routeLandmarkId(slide);
   if (!slide || !id) return false;
   const phase = useVoiceSession.getState().phase;
@@ -193,7 +281,13 @@ export function retryPresentationRoute() {
   const slides = presentationSlides();
   if (presentationInterrupted() || !presentationRouteNeedsRetry(state, slides))
     return false;
-  const id = routeLandmarkId(slides[state.index]);
+  const current = slides[state.index];
+  if (current?.cue && scriptCues[current.cue].photo) {
+    const okay = playScriptCue(current.cue);
+    if (okay) usePresentation.setState({ message: "" });
+    return okay;
+  }
+  const id = routeLandmarkId(current);
   if (!id) return false;
   const stop = state.routeIds.indexOf(id);
   const index = slides.findIndex((item) => item.landmarkId === id);

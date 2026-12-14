@@ -58,7 +58,10 @@ test("a person edit persists and reaches Call and Faces on the watch", async ({
   const phone = await openEditor(page);
   await expect(phone.locator(".cph-fm-row")).toHaveCount(3);
 
-  const jamie = phone.locator(".cph-fm-row").filter({ hasText: "Jamie" }).first();
+  const jamie = phone
+    .locator(".cph-fm-row")
+    .filter({ hasText: "Jamie" })
+    .first();
   await jamie.getByRole("button", { name: "Edit" }).click();
   await jamie.getByLabel("Name").fill("Jules");
   await jamie.getByLabel("Relation").fill("Oldest daughter");
@@ -70,9 +73,7 @@ test("a person edit persists and reaches Call and Faces on the watch", async ({
   });
   await expect(phone.getByRole("alert")).toHaveCount(0);
   await jamie.getByRole("button", { name: "Save" }).click();
-  await expect(
-    phone.getByText("Saved. The watch uses it now."),
-  ).toBeVisible();
+  await expect(phone.getByText("Saved. The watch uses it now.")).toBeVisible();
   await expect(phone.locator(".cph-fm-row").first()).toContainText("Jules");
 
   await page.reload();
@@ -142,6 +143,9 @@ test("place edits persist and reach Places and Happy places on the watch", async
     buffer: PNG,
   });
   await beach.getByRole("button", { name: "Save" }).click();
+  await expect(
+    beach.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
 
   await page.reload();
   const reloaded = await openEditor(page);
@@ -180,7 +184,10 @@ test("place edits persist and reach Places and Happy places on the watch", async
 test("validation keeps rambling lines off the watch", async ({ page }) => {
   await openFresh(page);
   const phone = await openEditor(page);
-  const jamie = phone.locator(".cph-fm-row").filter({ hasText: "Jamie" }).first();
+  const jamie = phone
+    .locator(".cph-fm-row")
+    .filter({ hasText: "Jamie" })
+    .first();
   await jamie.getByRole("button", { name: "Edit" }).click();
   await jamie
     .getByLabel("Memory line")
@@ -189,4 +196,69 @@ test("validation keeps rambling lines off the watch", async ({ page }) => {
   await expect(phone.getByRole("alert")).toContainText("1–8 short words");
   await expect(phone.locator(".cph-fm-row").first()).toContainText("Jamie");
   await expect(watchOf(page).locator(".wos-game")).toHaveCount(0);
+});
+
+test("editing text keeps previously saved person and place photos", async ({
+  page,
+}) => {
+  await openFresh(page);
+  const phone = await openEditor(page);
+  const person = phone.locator(".cph-fm-row").first();
+  await person.getByRole("button", { name: "Edit", exact: true }).click();
+  await person
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "person.png", mimeType: "image/png", buffer: PNG });
+  await person.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    person.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  const personId = await page.evaluate(
+    async () =>
+      (await import("/src/store.ts")).useStore.getState().familyContacts[0]
+        .photoId,
+  );
+  await person.getByRole("button", { name: "Edit", exact: true }).click();
+  await person.getByLabel("Memory line").fill("We bake on Sundays.");
+  await person.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    person.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  await phone.getByRole("tab", { name: "Places" }).click();
+  const place = phone
+    .locator(".cph-fm-row")
+    .filter({ hasText: "bakery" })
+    .first();
+  await place.getByRole("button", { name: "Edit", exact: true }).click();
+  await place
+    .locator('input[type="file"]')
+    .setInputFiles({ name: "place.png", mimeType: "image/png", buffer: PNG });
+  await place.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    place.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  const placeId = await page.evaluate(
+    async () =>
+      (await import("/src/store.ts")).useStore.getState().gameEdits.places
+        .bakery.photoId,
+  );
+  await place.getByRole("button", { name: "Edit", exact: true }).click();
+  await place.getByLabel("Memory line").fill("Muffins every Friday.");
+  await place.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    place.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  expect(
+    await page.evaluate(
+      async ([personId, placeId]) => {
+        const { getMedia } = await import("/src/memory/media.ts");
+        return Promise.all(
+          [personId, placeId].map(
+            async (id) => !!id && (await getMedia(id))!.size > 0,
+          ),
+        );
+      },
+      [personId, placeId],
+    ),
+  ).toEqual([true, true]);
 });
