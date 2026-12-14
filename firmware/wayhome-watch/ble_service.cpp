@@ -45,6 +45,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 
   void onDisconnect(NimBLEServer *server, NimBLEConnInfo &connInfo, int reason) override {
     watch.bleConnected = false;
+    watch.scriptMode = false;
     presentation::disconnected();
     USBSerial.printf("[BLE] disconnected (reason %d), advertising again\n", reason);
     NimBLEDevice::startAdvertising();
@@ -80,12 +81,29 @@ class AttachmentCallbacks : public NimBLECharacteristicCallbacks {
 };
 
 class CompanionCallbacks : public NimBLECharacteristicCallbacks {
-  // Web → device commands: 0x01 = show the check-in question.
+  // Web → device commands: 0x01 = show the check-in question;
+  // 0x20 + ASCII name = Momo says /wayhome/voice/<name>.wav (stage script);
+  // 0x21 + 0/1 = stage script mode off/on.
   void onWrite(NimBLECharacteristic *chr, NimBLEConnInfo &connInfo) override {
     NimBLEAttValue value = chr->getValue();
     if (value.size() >= 1 && value[0] == 0x01) {
       USBSerial.println("[BLE] web -> watch: show check-in");
       watch.checkInPending = true;
+    } else if (value.size() >= 2 && value[0] == 0x21) {
+      watch.scriptMode = value[1] != 0;
+      USBSerial.printf("[BLE] web -> watch: script mode %s\n", watch.scriptMode ? "on" : "off");
+    } else if (value.size() >= 2 && value[0] == 0x20) {
+      size_t n = value.size() - 1;
+      if (n > sizeof(watch.scriptClip) - 1) n = sizeof(watch.scriptClip) - 1;
+      bool safe = true;  // file name characters only
+      for (size_t i = 0; i < n; i++) {
+        char c = (char)value[i + 1];
+        if (!isalnum((unsigned char)c) && c != '-' && c != '_') safe = false;
+      }
+      if (!safe) return;
+      memcpy(watch.scriptClip, value.data() + 1, n);
+      watch.scriptClip[n] = '\0';
+      watch.scriptClipPending = true;
     }
   }
 };

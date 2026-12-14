@@ -69,6 +69,7 @@ The four built-in photos are compiled into flash as 360x200 RGB565 LVGL images i
 | 1 | Neighborhood bakery | `public/images/bakery.svg` |
 | 2 | Local library | `public/images/library.svg` |
 | 3 | Home | `public/images/home.svg` |
+| 4 | Blue gate (stage script only) | `public/images/blue-gate.svg` |
 
 Regenerate them after changing an SVG with
 `CHROMIUM_PATH=/path/to/chrome.exe node firmware/tools/make_landmark_images.mjs`.
@@ -129,3 +130,11 @@ Uploading the WAV files needs a FAT upload tool; we add it when the recordings e
 Characteristic `5a9c1f2e-4a09-…` (write): `"Sender|text"`, UTF-8, ≤ 60 bytes; empty clears it.
 The watch shows "Jamie: I'm on my way." with OK (sends `0x10`, byte1 0) and Momo reads the
 four quick messages from voice clips.
+
+## Stage script mode (`/#/script`)
+
+Companion characteristic, web → watch: `0x21` + `1` turns script mode on (off again on
+disconnect); `0x20` + ASCII name plays `/wayhome/voice/<name>.wav` from the SD card.
+In script mode screen changes play no automatic clip, ring or call recording, so the
+watch only says the lines the website sends (`src/script/scriptWatch.ts`). SD files:
+`public/script/watch-sd/wayhome/voice/script-*.wav`.
