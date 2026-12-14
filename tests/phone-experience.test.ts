@@ -27,7 +27,7 @@ it("a location update becomes one concise message and a position outside the hom
   });
   const messages = phoneMessages(snapshot);
   expect(messages).toHaveLength(1);
-  expect(messages[0].title).toBe("Alex left the home area");
+  expect(messages[0].title).toBe("Mum left the home area");
   expect(phoneLocation(snapshot).outside).toBe(true);
   // Reviewing a slide does not create a second notification identity.
   expect(
@@ -80,4 +80,29 @@ it("presenter diagnostics stay out of the phone inbox and resolved incidents do 
   expect(messages.map((m) => m.kind)).toEqual(["resolved"]);
   expect(newestAlert(messages)).toBeUndefined();
   expect(JSON.stringify(messages)).not.toMatch(/simulated|demo|Presentation:/);
+});
+it("the phone uses the names typed in Settings, and the police step appears once per room", async () => {
+  const { setPhoneNames, wearerPerson } = await import(
+    "../src/connected/phoneProfile"
+  );
+  const { policeRequest } = await import("../src/connected/phoneExperience");
+  setPhoneNames({ wearer: "Grandma Lin" });
+  expect(wearerPerson()).toEqual({
+    name: "Grandma Lin",
+    first: "Grandma",
+    initials: "GL",
+  });
+  const snapshot = room({
+    slide: { id: "police", title: "Her son calls the police.", index: 10, total: 14 },
+    activity: [
+      { id: "zone", text: "Presentation: Momo notices a change.", at: 10 },
+      { id: "police", text: "Presentation: Her son calls the police.", at: 20 },
+    ],
+  });
+  const titles = phoneMessages(snapshot).map((m) => m.title);
+  expect(titles).toContain("Grandma may be lost");
+  expect(titles).toContain("Grandma needs your help");
+  expect(policeRequest(snapshot)).toBe("room:police:police");
+  expect(policeRequest(room())).toBeNull();
+  setPhoneNames({ wearer: "Mum" });
 });

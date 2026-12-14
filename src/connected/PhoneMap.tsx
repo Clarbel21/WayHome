@@ -1,16 +1,21 @@
 import { useId } from "react";
 import { Home, LocateFixed, Maximize2, ShieldCheck } from "lucide-react";
-import { phoneLocation, PHONE_PERSON } from "./phoneExperience";
+import { phoneLocation, POLICE_STATION } from "./phoneExperience";
+import { usePhonePerson } from "./phoneProfile";
 import type { SessionSnapshot } from "./types";
 export function PhoneMap({
   snapshot,
   expanded = false,
   onExpand,
+  police = false,
 }: {
   snapshot: SessionSnapshot | null;
   expanded?: boolean;
   onExpand?: () => void;
+  /** Show the nearest police station and the way from her to it. */
+  police?: boolean;
 }) {
+  const person = usePhonePerson();
   const location = phoneLocation(snapshot),
     id = useId().replaceAll(":", "");
   return (
@@ -20,7 +25,7 @@ export function PhoneMap({
         viewBox="0 0 420 400"
         preserveAspectRatio="xMidYMid slice"
         role="img"
-        aria-label={`Map showing Alex near ${location.place} and the home area`}
+        aria-label={`Map showing ${person.first} near ${location.place}${police ? ` and ${POLICE_STATION.name}` : ""} and the home area`}
       >
         <defs>
           <pattern
@@ -193,6 +198,38 @@ export function PhoneMap({
             fill="none"
           />
         </g>
+        {police && (
+          <g className="cg-police-marker">
+            <path
+              d={`M${location.x} ${location.y}Q${(location.x + POLICE_STATION.x) / 2 + 18} ${(location.y + POLICE_STATION.y) / 2 + 10} ${POLICE_STATION.x} ${POLICE_STATION.y}`}
+              fill="none"
+              stroke="#3c6fb4"
+              strokeWidth="3"
+              strokeDasharray="5 6"
+            />
+            <g
+              transform={`translate(${POLICE_STATION.x} ${POLICE_STATION.y})`}
+              filter={`url(#${id}-shadow)`}
+            >
+              <circle r="19" fill="#fffef8" />
+              <circle r="15" fill="#2f5ea3" />
+              <path
+                d="M0-8L7-5V0C7 4 4 7 0 9C-4 7-7 4-7 0V-5Z"
+                fill="#fffef8"
+              />
+              <text
+                y="34"
+                textAnchor="middle"
+                fill="#2f5ea3"
+                fontFamily="Inter,system-ui,sans-serif"
+                fontSize="10"
+                fontWeight="650"
+              >
+                Police
+              </text>
+            </g>
+          </g>
+        )}
         <g
           transform={`translate(${location.x} ${location.y})`}
           className="cg-person-marker"
@@ -209,7 +246,7 @@ export function PhoneMap({
             fontSize="12"
             fontWeight="650"
           >
-            AC
+            {person.initials}
           </text>
           <circle
             cx="16"
@@ -243,7 +280,7 @@ export function PhoneMap({
       <button
         type="button"
         className="cg-locate"
-        aria-label="Center on Alex"
+        aria-label={`Center on ${person.first}`}
         onClick={(e) => {
           e.currentTarget
             .closest(".cg-map")
@@ -255,9 +292,9 @@ export function PhoneMap({
       </button>
       {!expanded && (
         <div className="cg-location-card">
-          <span className="cg-avatar">{PHONE_PERSON.initials}</span>
+          <span className="cg-avatar">{person.initials}</span>
           <div>
-            <strong>{PHONE_PERSON.name}</strong>
+            <strong>{person.name}</strong>
             <span>{location.place}</span>
           </div>
           <span className="cg-distance">

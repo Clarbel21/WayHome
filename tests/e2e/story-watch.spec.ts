@@ -14,10 +14,10 @@ async function ready(p: Page) {
 async function connect(p: Page) {
   await expect(p.getByRole("complementary", { name: "Presenter controls" })).toHaveCount(0);
   await p
-    .getByRole("button", { name: "Connect to Sprout", exact: true })
+    .getByRole("button", { name: "Connect bracelet", exact: true })
     .click();
   await expect(
-    p.getByRole("button", { name: "Sprout connected", exact: true }),
+    p.getByRole("button", { name: "Bracelet connected", exact: true }),
   ).toBeVisible();
   await ready(p);
 }
@@ -159,11 +159,11 @@ test("old firmware is rejected explicitly", async ({ page }) => {
   await page.reload();
   await page.keyboard.press("p");
   await page
-    .getByRole("button", { name: "Connect presentation watch", exact: true })
+    .getByRole("button", { name: "Connect presentation bracelet", exact: true })
     .click();
   await expect(
     page.getByText(
-      "This watch needs the presentation firmware update before it can synchronize.",
+      "This bracelet needs the presentation firmware update before it can synchronize.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -175,11 +175,11 @@ test("a missing SD pack is rejected before activating a synchronized display", a
   await installWatchHarness(page, { missing: true });
   await page.reload();
   await page
-    .getByRole("button", { name: "Connect to Sprout", exact: true })
+    .getByRole("button", { name: "Connect bracelet", exact: true })
     .click();
   await expect(
     page.getByText(
-      "The watch needs the matching SD card files. Install the watch files and restart it.",
+      "The bracelet needs the matching SD card files. Install the bracelet files and restart it.",
       { exact: true },
     ),
   ).toBeVisible();
@@ -193,7 +193,7 @@ test("pairing preserves an SOS already active on the watch", async ({
   await page.reload();
   await page.keyboard.press("p");
   await page
-    .getByRole("button", { name: "Connect presentation watch", exact: true })
+    .getByRole("button", { name: "Connect presentation bracelet", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Reset Presentation", exact: true }),
@@ -241,7 +241,7 @@ test("a watch with the call card shows the call, then the police call over the b
   await goto(page, "police");
   await expect.poll(async () => (await last())[12] >> 6).toBe(3);
   expect((await last())[13]).toBeGreaterThan(0);
-  await expect(page.getByRole("button", { name: "Sprout connected", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bracelet connected", exact: true })).toBeVisible();
   await goto(page, "arrive");
   await expect.poll(async () => (await last())[12] >> 6).toBe(0);
 });

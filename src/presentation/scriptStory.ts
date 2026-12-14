@@ -123,7 +123,7 @@ export const scriptCues: Record<ScriptCueId, ScriptCue> = {
     call: "none",
     caption: "Momo notices a change",
     actor:
-      "She passes the same corner twice and stops. The watch buzzes. After Momo, she says: “I think I'm lost.”",
+      "She passes the same corner twice and stops. The bracelet buzzes. After Momo, she says: “I think I'm lost.”",
     notify: [
       "Mum may be lost",
       "She passed the same corner twice · simulated",
@@ -143,7 +143,7 @@ export const scriptCues: Record<ScriptCueId, ScriptCue> = {
     photo: "story-garden",
     call: "none",
     caption: "Guide me home · 1 of 3",
-    actor: "The watch opens Home. She walks toward the community garden.",
+    actor: "The bracelet opens Home. She walks toward the community garden.",
     notify: ["Guiding Mum home", "1 of 3 · the community garden"],
   },
   bakery: {

@@ -1327,3 +1327,158 @@
 .cg-app .cg-call-subtitle {
   font-size: 12px;
 }
+/* Names (Settings) */
+.cg-app .cg-name-field input {
+  margin-left: auto;
+  width: 46%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid #dfe5d4;
+  border-radius: 11px;
+  background: #f6f8f0;
+  color: #2f4733;
+  font: inherit;
+  font-size: 14px;
+  text-align: right;
+}
+.cg-app .cg-name-field input:focus {
+  outline: 2px solid #8fb27f;
+  outline-offset: 1px;
+}
+/* Police step: where she is, the nearest station, and how to contact it */
+.cg-app .cg-police-dialog {
+  position: fixed;
+  inset: 12px;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  border: 1px solid #e1e5d6;
+  border-radius: 28px;
+  background: #f8faf1;
+  overflow: auto;
+  margin: auto;
+}
+.cg-app .cg-police-dialog::backdrop {
+  background: #1b2a2066;
+}
+.cg-app .cg-police-alert {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: #fbe9e4;
+  color: #8a3a31;
+}
+.cg-app .cg-police-alert .cg-message-icon {
+  flex: none;
+  background: #c2544a;
+  color: #fff;
+}
+.cg-app .cg-police-alert h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+.cg-app .cg-police-alert p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.cg-app .cg-police-dialog .cg-map.is-expanded {
+  height: 34dvh;
+  min-height: 220px;
+}
+.cg-app .cg-police-places {
+  display: grid;
+  grid-template-columns: 1fr 86px;
+  gap: 8px 10px;
+  margin: 12px 0 4px;
+}
+.cg-app .cg-police-places > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: #647258;
+}
+.cg-app .cg-police-places strong {
+  display: block;
+  font-size: 13px;
+  color: #2f4733;
+}
+.cg-app .cg-police-places img {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 86px;
+  height: 100%;
+  min-height: 80px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.cg-app .cg-police-badge {
+  display: grid;
+  place-items: center;
+  background: #2f5ea3;
+  color: #fff;
+}
+.cg-app .cg-police-question {
+  margin: 14px 2px 10px;
+  font-size: 15px;
+  color: #2f4733;
+}
+.cg-app .cg-police-dialog .cg-primary {
+  width: 100%;
+  justify-content: center;
+}
+.cg-app .cg-secondary {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 8px;
+  border: 1px solid #cfdac3;
+  border-radius: 16px;
+  background: #fffefb;
+  color: #3d5a3a;
+  font: inherit;
+  font-size: 15px;
+}
+.cg-app .cg-text-button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  color: #7a8670;
+  font: inherit;
+  font-size: 13px;
+}
+.cg-app .cg-police-calling {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 16px;
+  margin-top: 12px;
+  border-radius: 18px;
+  background: #e8efe0;
+  color: #2f4733;
+  text-align: center;
+}
+.cg-app .cg-police-calling p {
+  margin: 0;
+  font-size: 12px;
+  color: #647258;
+}
+.cg-app .cg-police-note {
+  margin: 10px 0 0;
+  font-size: 10px;
+  color: #8b9581;
+  text-align: center;
+}
+.cg-app .cg-police-alert.is-done {
+  background: #e5efdc;
+  color: #34552f;
+}
+.cg-app .cg-police-alert.is-done .cg-message-icon {
+  background: #5d8a4f;
+}

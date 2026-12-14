@@ -133,11 +133,29 @@ test("QR pairing across isolated devices, live answer, refresh, hangup and expli
       "data-slide",
       "police",
     );
+    // The police step: she is out of range; the phone shows her and the
+    // nearest police station and offers to call (simulated).
+    const help = phone.getByRole("region", { name: "Help for the wearer" });
+    await expect(help).toBeVisible();
     await expect(
-      phone.getByRole("heading", {
-        name: "Staged emergency update",
-        exact: true,
-      }),
+      help.getByRole("heading", { name: "Mum needs your help" }),
+    ).toBeVisible();
+    await expect(help.getByText("Oak Street Police Station")).toBeVisible();
+    await expect(
+      help.getByRole("img", { name: /Map showing Mum near Blue gate.*Oak Street Police Station/ }),
+    ).toBeVisible();
+    await help
+      .getByRole("button", { name: "Yes, call them for me" })
+      .click();
+    await expect(help.getByText("Calling Oak Street Police Station…")).toBeVisible();
+    await expect(
+      help.getByRole("heading", { name: "Help is on the way" }),
+    ).toBeVisible({ timeout: 8000 });
+    await help.getByRole("button", { name: "Done" }).click();
+    await expect(help).toHaveCount(0);
+    await phone.getByRole("button", { name: "Inbox", exact: true }).click();
+    await expect(
+      phone.getByRole("heading", { name: "Mum needs your help", exact: true }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Phone connected", exact: true })
@@ -260,14 +278,14 @@ test("home-area messages are quiet, vibrate once, and never hide a newer SOS", a
   const { phone, context } = await pair(page, browser);
   try {
     await expect(
-      phone.getByRole("region", { name: "Alex's location" }),
+      phone.getByRole("region", { name: "Mum's location" }),
     ).toBeVisible();
     await expect(
       phone.getByRole("heading", { name: "Your circle.", exact: true }),
     ).toBeVisible();
     await phone.getByRole("button", { name: "Expand location map" }).click();
     await expect(
-      phone.getByRole("dialog", { name: "Alex’s location" }),
+      phone.getByRole("dialog", { name: "Mum’s location" }),
     ).toBeVisible();
     await phone.getByRole("button", { name: "Close location map" }).click();
     await goToSlide(page, "notice");
@@ -276,7 +294,7 @@ test("home-area messages are quiet, vibrate once, and never hide a newer SOS", a
       exact: true,
     });
     await expect(notice).toBeVisible();
-    await expect(notice).toContainText("Alex may need help finding home");
+    await expect(notice).toContainText("Mum may be lost");
     await expect(notice).toHaveCSS("opacity", "1");
     expect(
       await phone.evaluate(
@@ -294,7 +312,7 @@ test("home-area messages are quiet, vibrate once, and never hide a newer SOS", a
     await phone.getByRole("button", { name: "Inbox", exact: true }).click();
     await expect(
       phone.getByRole("heading", {
-        name: "Alex may need help finding home",
+        name: "Mum may be lost",
         exact: true,
       }),
     ).toBeVisible();
@@ -320,7 +338,7 @@ test("home-area messages are quiet, vibrate once, and never hide a newer SOS", a
     ).toBeVisible();
     await phone.getByRole("button", { name: "Home", exact: true }).click();
     await expect(
-      phone.getByRole("region", { name: "Alex's location" }),
+      phone.getByRole("region", { name: "Mum's location" }),
     ).toBeVisible();
     expect(
       (await phone.locator(".cg-location").boundingBox())!.height,

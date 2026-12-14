@@ -137,7 +137,7 @@ function LiveDevice({
       aria-label={
         necklace
           ? "WayHome necklace design with live interface"
-          : "WayHome watch design with live interface"
+          : "WayHome bracelet design with live interface"
       }
     >
       <img
@@ -338,13 +338,13 @@ export function StoryPresentation() {
             aria-label="Product form"
           >
             <button
-              aria-label="Watch"
-              title="Watch"
+              aria-label="Bracelet"
+              title="Bracelet"
               aria-pressed={!necklace}
               onClick={() => setNecklace(false)}
             >
               <Watch size={14} aria-hidden="true" />{" "}
-              <span className="journey-form-name">Watch</span>
+              <span className="journey-form-name">Bracelet</span>
             </button>
             <button
               aria-label="Necklace"
@@ -562,7 +562,7 @@ export function StoryPresentation() {
           </div>
           <p>
             Follow Next slide on the website. Space, Right Arrow, and a short
-            press on the paired watch advance the same cue. The fixed demo
+            press on the paired bracelet advance the same cue. The fixed demo
             follows the garden, bakery and blue gate. Use Left Arrow to review
             earlier slides.
           </p>

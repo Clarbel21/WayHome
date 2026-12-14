@@ -70,7 +70,7 @@ test("the website explains the next script cue without route setup", async ({
   ).toBeVisible();
   await next.click();
   await expect(
-    page.getByText("Next: the watch buzzes and Momo asks “Are you okay?”", {
+    page.getByText("Next: the bracelet buzzes and Momo asks “Are you okay?”", {
       exact: true,
     }),
   ).toBeVisible();

@@ -1,4 +1,5 @@
 import type { SessionSnapshot } from "./types";
+import { wearerPerson, type PhonePerson } from "./phoneProfile";
 export interface PhoneMessage {
   id: string;
   kind: "zone" | "sos" | "call" | "resolved" | "update";
@@ -6,16 +7,13 @@ export interface PhoneMessage {
   body: string;
   at: number;
 }
-// These are presentation locations, never device observations or GPS inference.
-export const PHONE_PERSON = {
-  name: "Alex Chen",
-  first: "Alex",
-  initials: "AC",
-};
+// Locations here are presentation fixtures, never device observations or GPS.
 export function phoneMessages(
   snapshot: SessionSnapshot | null,
+  person: PhonePerson = wearerPerson(),
 ): PhoneMessage[] {
   if (!snapshot) return [];
+  const who = person.first;
   const events = snapshot.activity;
   const zone = events.find(
     (e) =>
@@ -32,20 +30,20 @@ export function phoneMessages(
       id: `${snapshot.id}:zone`,
       kind: "zone",
       title: zone.text.includes("Momo")
-        ? "Alex may need help finding home"
-        : "Alex left the home area",
+        ? `${who} may be lost`
+        : `${who} left the home area`,
       body: zone.text.includes("Momo")
         ? "Momo noticed a repeated corner and started a gentle check-in."
-        : "Near Willow Road. Sprout has started a gentle check-in.",
+        : "Near Willow Road. Momo has started a gentle check-in.",
       at: zone.at,
     });
   const updates: Record<string, [string, string]> = {
     "Presentation: Past the garden.": [
-      "Guiding Alex home",
+      `Guiding ${who} home`,
       "Passing the community garden.",
     ],
     "Presentation: Left at the bakery.": [
-      "Guiding Alex home",
+      `Guiding ${who} home`,
       "Turning left at the neighbourhood bakery.",
     ],
     "Presentation: Walk to the blue gate.": [
@@ -53,8 +51,8 @@ export function phoneMessages(
       "Oak Street · the next familiar place on the route.",
     ],
     "Presentation: Her son calls the police.": [
-      "Staged emergency update",
-      "Sam calls the police and shares the blue gate location. Demo only; nothing was dispatched.",
+      `${who} needs your help`,
+      `${who} is outside the home area at the blue gate on Oak Street. The nearest police station is 350 m away.`,
     ],
     "Presentation: Help arrives.": [
       "Staged help arrival",
@@ -80,8 +78,8 @@ export function phoneMessages(
     messages.push({
       id: `${snapshot.id}:sos:${snapshot.incident.key}`,
       kind: "sos",
-      title: "Alex asked for help",
-      body: "An SOS was sent from the watch. Check in with Alex.",
+      title: `${who} asked for help`,
+      body: `An SOS was sent from the bracelet. Check in with ${who}.`,
       at: sos?.at || events[0]?.at || snapshot.expiresAt - 14400000,
     });
   if (snapshot.call?.answeredAt)
@@ -90,8 +88,8 @@ export function phoneMessages(
       kind: "call",
       title: "You answered the call",
       body: snapshot.incident.active
-        ? "Stay with Alex. The help request is still open."
-        : "Your call with Alex is in the activity history.",
+        ? `Stay with ${who}. The help request is still open.`
+        : `Your call with ${who} is in the activity history.`,
       at: snapshot.call.answeredAt,
     });
   if (resolved)
@@ -156,4 +154,21 @@ export function newestAlert(messages: PhoneMessage[]) {
     messages.find((m) => m.kind === "sos") ||
     messages.find((m) => m.kind === "zone")
   );
+}
+
+/** The fictional police station near the blue gate (presentation fixture). */
+export const POLICE_STATION = {
+  name: "Oak Street Police Station",
+  distance: "350 m",
+  walk: "about 4 minutes away",
+  x: 252,
+  y: 66,
+};
+/** The police step of the stage script, once per room: the phone asks for help. */
+export function policeRequest(snapshot: SessionSnapshot | null) {
+  if (!snapshot || snapshot.ended) return null;
+  const event = snapshot.activity.find(
+    (e) => e.text === "Presentation: Her son calls the police.",
+  );
+  return event ? `${snapshot.id}:police:${event.id}` : null;
 }
