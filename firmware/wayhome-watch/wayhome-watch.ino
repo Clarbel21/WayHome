@@ -10,6 +10,7 @@
  * "16M Flash (3MB APP/9.9MB FATFS)", PSRAM "OPI PSRAM", USB CDC On Boot "Enabled".
  */
 
+#include "haptic.h"
 #include <Wire.h>
 #include <Arduino.h>
 #include "pin_config.h"
@@ -325,6 +326,7 @@ void setup() {
 
   // Speaker (ES8311): set up now, while nothing else uses the I2C bus.
   audio::begin();
+  haptic::begin();
 
   // First battery read so BLE reads/notifications start accurate.
   battery_task();
@@ -377,6 +379,7 @@ void setup() {
 
 void loop() {
   lv_task_handler();
+  haptic::tick();
   // The PMIC exposes short power-key clicks. Long power holds keep their
   // hardware power behavior; touchscreen holds remain the three-second SOS.
   static uint32_t lastKeyPoll = 0;

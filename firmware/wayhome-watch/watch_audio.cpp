@@ -1,4 +1,5 @@
 #include "watch_audio.h"
+#include "haptic.h"
 
 #include <Arduino.h>
 #include <ESP_I2S.h>
@@ -213,6 +214,7 @@ void begin() {
 }
 
 void ringStart() {
+  haptic::ring(true);  // the wrist buzzes with the ring, even without the codec
   if (!ready || job == Job::Ring) return;
   if (job == Job::Say) {  // let Momo finish "Calling Jamie." first
     ringAfterSay = true;
@@ -222,15 +224,18 @@ void ringStart() {
   job = Job::Ring;
 }
 
-void stopAll() { ringAfterSay=false; sayToken++; job=Job::Idle; }
+void stopAll() { haptic::ring(false); ringAfterSay=false; sayToken++; job=Job::Idle; }
 
 void ringStop() {
+  haptic::ring(false);
   ringAfterSay = false;
   if (job == Job::Ring) job = Job::Idle;
 }
 
 void say(const char *name) {
-  if (!ready || name == nullptr) return;
+  if (name == nullptr) return;
+  haptic::nudge();  // two taps: Momo is talking to you
+  if (!ready) return;
   snprintf(sayPath, sizeof(sayPath), "/wayhome/voice/%s.wav", name);
   USBSerial.printf("[AUDIO] say %s\n", name);
   ringAfterSay = false;

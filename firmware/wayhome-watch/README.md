@@ -117,8 +117,9 @@ place name, and **I see it** / **Not yet** / **Back** buttons (text ≥ 15 px, b
 
 ## Speaker and call recordings (Call lane C2)
 
-The board has a speaker (ES8311 codec + NS4150B amplifier on GPIO46) and **no vibration
-motor**. `watch_audio.cpp` plays a phone ring while a call is ringing (code 17). When the
+The board has a speaker (ES8311 codec + NS4150B amplifier on GPIO46) and a vibration
+motor on GPIO18 (`haptic.cpp`: it buzzes with every ring and taps twice whenever Momo
+speaks). `watch_audio.cpp` plays a phone ring while a call is ringing (code 17). When the
 call is answered (code 18) it plays `/call-0.wav` (Jamie), `/call-1.wav` (Sam) or
 `/call-2.wav` (Mei) from the 9.9 MB FAT partition: 16 kHz, 16-bit, mono PCM WAV. If the
 file is missing it plays a short chime. Serial Monitor shows `[AUDIO] ...` lines.
