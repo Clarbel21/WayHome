@@ -4,9 +4,9 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 src='firmware/tools/momo-storyboard/'
-# Shake frames are drawn smaller, so they are enlarged to fill the screen
+# The storyboard frames are drawn smaller, so they are enlarged to fill the screen
 # (sides cropped) instead of leaving empty space above Momo's head.
-FILL_HEIGHT={'04-shake-sway':470,'05-shake-wobble':470,'06-shake-settle':470}
+FILL_HEIGHT={'01-calling-lift':470,'02-calling-call':470,'03-calling-listen':470,'04-shake-sway':470,'05-shake-wobble':470,'06-shake-settle':470}
 names=['01-calling-lift','02-calling-call','03-calling-listen','04-shake-sway','05-shake-wobble','06-shake-settle']
 for i,n in enumerate(names,1):
     im=Image.open(src+n+'.png').convert('RGB')
