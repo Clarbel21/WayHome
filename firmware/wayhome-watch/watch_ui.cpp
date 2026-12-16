@@ -140,6 +140,7 @@ lv_obj_t *btnAttachment[3] = {nullptr, nullptr, nullptr};
 
 // SOS hold tracking (matches the web's 3-second hold)
 constexpr uint32_t SOS_HOLD_MS = 3000;
+constexpr uint32_t SLIDE_MS = 280;  // page slide between Momo and the 4 buttons
 uint32_t sosPressStart = 0;
 bool sosHolding = false;
 
@@ -775,6 +776,7 @@ void simple_input_cb(lv_event_t *e) {
       if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_RIGHT) {
         simpleGestured = true;
         simplePressing = false;
+        lv_indev_wait_release(lv_indev_active());
         if (in->swipeRight) in->swipeRight(e);
       }
       break;
@@ -793,6 +795,23 @@ void simple_input_cb(lv_event_t *e) {
   }
 }
 
+// Press tracking only (for hold-3-s SOS on screens with real buttons).
+void simple_hold_cb(lv_event_t *e) {
+  switch (lv_event_get_code(e)) {
+    case LV_EVENT_PRESSED:
+      simplePressing = true;
+      simplePressAt = lv_tick_get();
+      simpleScreen = lv_obj_get_screen(lv_event_get_current_target_obj(e));
+      break;
+    case LV_EVENT_RELEASED:
+    case LV_EVENT_PRESS_LOST:
+      simplePressing = false;
+      break;
+    default:
+      break;
+  }
+}
+
 void add_simple_input(lv_obj_t *scr, const SimpleInput *in) {
   lv_obj_add_event_cb(scr, simple_input_cb, LV_EVENT_ALL, (void *)in);
 }
@@ -802,6 +821,8 @@ void sos_hold_timer_cb(lv_timer_t *timer) {
   if (simplePressing && lv_screen_active() == simpleScreen &&
       lv_tick_elaps(simplePressAt) >= SOS_HOLD_MS) {
     simplePressing = false;
+    for (lv_indev_t *i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i))
+      if (lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER) lv_indev_wait_release(i);
     trigger_sos();
   }
   if (!sosHolding) return;
@@ -900,37 +921,37 @@ void build_home_screen() {
   // Same emoji as the web watch tiles: 🏠 📞 💬 🎮 (emoji_images.cpp).
   const lv_image_dsc_t *tileEmoji[4] = {&wh_emoji_home_img, &wh_emoji_call_img,
                                         &wh_emoji_talk_img, &wh_emoji_game_img};
+  // Only the 4 buttons: no SOS bar. Hold anywhere (a tile too) for 3 s = SOS.
   for (int i = 0; i < 4; i++) {
     int col = i % 2;
     int row = i / 2;
     lv_obj_t *tile =
-        add_button(scrHome, 22 + col * 188, 64 + row * 160, 178, 148, SURFACE, 16);
+        add_button(scrHome, 22 + col * 188, 66 + row * 196, 178, 186, SURFACE, 22);
     lv_obj_set_style_border_color(tile, lv_color_hex(PALE), 0);
     lv_obj_set_style_border_width(tile, 2, 0);
     lv_obj_t *icon = lv_image_create(tile);
     lv_image_set_src(icon, tileEmoji[i]);
     lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 10);
+    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 28);
     lv_obj_t *text = add_label(tile, tileLabels[i], &lv_font_montserrat_24, INK);
-    lv_obj_align(text, LV_ALIGN_TOP_MID, 0, 94);
+    lv_obj_align(text, LV_ALIGN_TOP_MID, 0, 120);
     lv_obj_add_event_cb(tile, tile_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    lv_obj_add_event_cb(tile, simple_hold_cb, LV_EVENT_ALL, nullptr);
   }
+  lv_obj_add_event_cb(scrHome, simple_hold_cb, LV_EVENT_ALL, nullptr);
 
-  // Wide SOS bar (.sos-hold): hold 3 seconds to send, like the web watch.
-  // During a presentation, swipe left on home to return to Momo.
+  // During a presentation, a swipe either way slides back to Momo. The
+  // swipe never also taps the tile it started on.
   lv_obj_add_event_cb(
       scrHome,
       [](lv_event_t *) {
-        if (presentation::active() &&
-            lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_LEFT)
-          presentation::endPeek();
+        const lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
+        if (dir != LV_DIR_LEFT && dir != LV_DIR_RIGHT) return;
+        simplePressing = false;
+        lv_indev_wait_release(lv_indev_active());
+        if (presentation::active()) presentation::endPeek(dir == LV_DIR_LEFT);
       },
       LV_EVENT_GESTURE, nullptr);
-  make_sos(scrHome, 34, 388, 342, 88, &sosHome, false);
-  sosBtn = sosHome.btn;
-  lblSosTitle = sosHome.title;
-  lblSosHint = sosHome.hint;
-  sosHoldBar = sosHome.bar;
 }
 
 // Minimal Guide Home: only the landmark photo and a big arrow that pops up
@@ -1761,6 +1782,13 @@ void sync() {
 }
 
 void showHome() { load_screen(scrHome); }
+
+// Slide like phone pages: fromRight = the 4 buttons come in from the right.
+void slideHome(bool fromRight) {
+  lv_screen_load_anim(scrHome,
+                      fromRight ? LV_SCR_LOAD_ANIM_MOVE_LEFT : LV_SCR_LOAD_ANIM_MOVE_RIGHT,
+                      SLIDE_MS, 0, false);
+}
 
 void sideButton() {
   lv_obj_t *now = lv_screen_active();

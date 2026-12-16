@@ -116,10 +116,12 @@ older firmware keeps working. Nothing is dialled.
 
 ## Peek at the everyday screens
 
-While the presentation is connected, swipe right on Momo to open the everyday
-home screen (Home, Call, Talk, Game, SOS). Swipe left on that home screen, or
-let the next presentation cue arrive (Next, a call, the police step, an SOS),
-to return to Momo. Those screens don't change the presentation story. The
+While the presentation is connected, swipe left or right on Momo to slide to
+the 4 buttons (Home, Call, Talk, Game), like turning phone pages. A swipe is
+never a tap, so it never moves the slides on. Swipe either way on the 4
+buttons, or let the next presentation cue arrive (Next, a call, the police
+step, an SOS), to return to Momo. The 4-button screen has no SOS bar: hold
+anywhere on it for 3 s instead. Those screens don't change the story. The
 everyday screens use the same dark forest palette as Momo.
 
 ## Route arrow and minimal screens

@@ -9,7 +9,7 @@ bool tick(); // true while the presentation owns the native screen (including lo
 void disconnected();
 void advanceButton(); // short PMIC side-key press; face tap uses the same event.
 bool active();
-void endPeek(); // back to Momo from the everyday screens (swipe left on home).
+void endPeek(bool fromRight); // slide back to Momo from the 4 buttons (a swipe either way).
 const void *momoPicture(); // calm Momo face (410x502) or nullptr without the SD pack.
 bool peeking(); // true while the everyday screens are peeked at during a presentation.
 }

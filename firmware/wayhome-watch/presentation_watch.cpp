@@ -69,9 +69,12 @@ void touch(lv_event_t *event){
  switch(lv_event_get_code(event)){
   case LV_EVENT_PRESSED:pressing=true;holdSent=false;gestured=false;pressAt=millis();break;
   case LV_EVENT_GESTURE:{
+   // Any swipe is never a tap (so never Next). Left or right slides to the
+   // 4 buttons like phone pages.
    const lv_dir_t dir=lv_indev_get_gesture_dir(lv_indev_active());
-   if(dir==LV_DIR_RIGHT&&enabled&&!lost&&!localSosPending&&!watch.sosActive){
-    gestured=true;pressing=false;peek=true;watch.remoteScreen=0;ui::showHome();
+   gestured=true;pressing=false;lv_indev_wait_release(lv_indev_active());
+   if((dir==LV_DIR_LEFT||dir==LV_DIR_RIGHT)&&enabled&&!lost&&!localSosPending&&!watch.sosActive){
+    peek=true;watch.remoteScreen=0;ui::slideHome(dir==LV_DIR_LEFT);
    }
    break;
   }
@@ -141,7 +144,10 @@ void attach(NimBLEService *service){
  prepare();channel=service->createCharacteristic("5a9c1f2e-4a0a-4c31-9a48-d1b7f30e6c21",NIMBLE_PROPERTY::READ|NIMBLE_PROPERTY::WRITE|NIMBLE_PROPERTY::NOTIFY);channel->setCallbacks(new Callbacks());send(128);
 }
 bool active(){return enabled;}
-void endPeek(){peek=false;}
+void endPeek(bool fromRight){
+ peek=false;
+ if(screen)lv_screen_load_anim(screen,fromRight?LV_SCR_LOAD_ANIM_MOVE_LEFT:LV_SCR_LOAD_ANIM_MOVE_RIGHT,280,0,false);
+}
 bool peeking(){return enabled&&peek;}
 const void *momoPicture(){
  // Calm Momo face from the SD presentation pack (already in PSRAM), for the

@@ -15,6 +15,8 @@ void sync();
 
 // Screen navigation (also used by SOS trigger logic).
 void showHome();
+// Slide to the 4 buttons like phone pages (fromRight: they enter from the right).
+void slideHome(bool fromRight);
 void showRoute();
 void showSettings();
 void showSos();
