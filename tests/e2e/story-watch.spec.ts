@@ -44,6 +44,33 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 });
+test("blinks reach the paired watch without changing the slide revision", async ({
+  page,
+}) => {
+  const eye = page.locator(".voice-watch .soft-sprout-eye").first();
+  await eye.evaluate((element: HTMLElement) => {
+    element.style.animation = "none";
+    element.style.transform = "scaleY(1)";
+  });
+  await connect(page);
+  const pose = () =>
+    page.evaluate(() => {
+      const bytes: Uint8Array = (window as any).__watch.last;
+      const view = new DataView(bytes.buffer);
+      return { revision: view.getUint32(6, true), blink: !!(bytes[15] & 16) };
+    });
+  const { revision } = await pose();
+  await eye.evaluate((element: HTMLElement) => {
+    element.style.transform = "scaleY(.15)";
+  });
+  await expect.poll(pose).toEqual({ revision, blink: true });
+  await eye.evaluate((element: HTMLElement) => {
+    element.style.transform = "scaleY(1)";
+  });
+  await expect.poll(pose).toEqual({ revision, blink: false });
+  await ready(page);
+  await expect(stage(page)).toHaveAttribute("data-slide", "promise");
+});
 test("watch taps, Space and automatic guidance all share the same scenario; reset changes both sessions", async ({
   page,
 }) => {

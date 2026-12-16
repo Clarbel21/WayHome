@@ -101,7 +101,18 @@ void tickCall(){
  if(shownCall==CALL_CONNECTED&&callStatus){const uint32_t sec=(millis()-callAt)/1000;if(sec!=callSecond){callSecond=sec;char t[12];snprintf(t,sizeof(t),"%lu:%02lu",(unsigned long)(sec/60),(unsigned long)(sec%60));lv_label_set_text(callStatus,t);}}
 }
 int find(uint8_t kind,uint8_t variant,uint8_t pose){for(unsigned i=0;i<PRESENTATION_ASSET_COUNT;i++){const auto &a=PRESENTATION_ASSETS[i];if(a.kind==kind&&a.variant==variant&&a.pose==pose)return int(i);}return -1;}
-bool patch(int index){if(index<0||!cache[index])return false;const auto &a=PRESENTATION_ASSETS[index];for(unsigned y=0;y<a.h;y++)memcpy(pixels+((a.y+y)*410U+a.x)*2U,cache[index]+y*a.w*2U,a.w*2U);return true;}
+bool patch(int index){
+ if(index<0||!cache[index])return false;
+ const auto &a=PRESENTATION_ASSETS[index];
+ for(unsigned y=0;y<a.h;y++){
+  memcpy(pixels+((a.y+y)*410U+a.x)*2U,cache[index]+y*a.w*2U,a.w*2U);
+ }
+ if(image){
+  const lv_area_t area={a.x,a.y,a.x+a.w-1,a.y+a.h-1};
+  lv_obj_invalidate_area(image,&area);
+ }
+ return true;
+}
 void draw(){
  if(!mediaReady||!pixels){status=1;return;}
  const uint8_t variant=(current.flags&WORRIED)?1:0,blink=(current.flags&BLINK)?1:0;
@@ -118,8 +129,9 @@ void draw(){
   if(lastBlink!=blink){if(!patch(find(2,variant,blink))){status=1;return;}lastBlink=blink;}
  }
  if(!screen)build();
- // Pixel data has a stable address. Explicitly drop any decoder cache before redraw.
- lv_image_set_src(image,&descriptor);lv_obj_invalidate(image);
+ // The image descriptor stays bound to the live RGB565 buffer. A new scene
+ // redraws the base image; unchanged poses and heartbeats don't repaint it.
+ if(baseChanged)lv_obj_invalidate(image);
  status=0;
 }
 }
@@ -163,7 +175,14 @@ bool tick(){
  if(pressing&&!holdSent&&millis()-pressAt>=3000){sos();draw();}
  if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
  tickCall();
- if(screen){if(lv_screen_active()!=screen)lv_screen_load(screen);lv_label_set_text(notice,lost?"Reconnect the website":status?"Check the watch SD card":"");if(lost||localSosPending)lv_obj_remove_flag(edge,LV_OBJ_FLAG_HIDDEN);else lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);}
+ if(screen){
+  if(lv_screen_active()!=screen)lv_screen_load(screen);
+  const char *message=lost?"Reconnect the website":status?"Check the watch SD card":"";
+  if(strcmp(lv_label_get_text(notice),message)!=0)lv_label_set_text_static(notice,message);
+  const bool showEdge=lost||localSosPending;
+  if(showEdge&&lv_obj_has_flag(edge,LV_OBJ_FLAG_HIDDEN))lv_obj_remove_flag(edge,LV_OBJ_FLAG_HIDDEN);
+  if(!showEdge&&!lv_obj_has_flag(edge,LV_OBJ_FLAG_HIDDEN))lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);
+ }
  return true;
 }
 }
