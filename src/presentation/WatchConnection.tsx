@@ -41,10 +41,13 @@ export function SproutConnectButton({ onDetails }: { onDetails: () => void }) {
 export function WatchMirror() {
   const pixels = useWatchLink((s) => s.pixels),
     canvas = useRef<HTMLCanvasElement>(null);
+  const mirrored = pixels !== null;
   useLayoutEffect(() => {
-    document
-      .querySelector(".voice-watch")
-      ?.classList.toggle("is-mirrored", !!pixels);
+    const watch = document.querySelector(".voice-watch");
+    watch?.classList.toggle("is-mirrored", mirrored);
+    return () => watch?.classList.remove("is-mirrored");
+  }, [mirrored]);
+  useLayoutEffect(() => {
     if (pixels)
       canvas.current
         ?.getContext("2d")
@@ -57,9 +60,6 @@ export function WatchMirror() {
           0,
           0,
         );
-    return () => {
-      document.querySelector(".voice-watch")?.classList.remove("is-mirrored");
-    };
   }, [pixels]);
   return pixels ? (
     <canvas

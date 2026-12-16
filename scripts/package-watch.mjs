@@ -26,7 +26,7 @@ if (bytes[0] !== 0xe9 || bytes.length > 3145728)
     "Expected an ESP32 application image within the 3 MB app partition.",
   );
 if (
-  bytes.includes(Buffer.from("/Users/")) ||
+  /[\\/]Users[\\/]/i.test(bytes.toString("latin1")) ||
   bytes.includes(Buffer.from(".wayhome-local"))
 )
   throw new Error(
@@ -50,7 +50,9 @@ const temp = mkdtempSync(path.join(os.tmpdir(), "wayhome-watch-kit-"));
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 const zip = (destination, cwd, entries) => {
   rmSync(destination, { force: true });
-  execFileSync("/usr/bin/zip", ["-qr", destination, ...entries], { cwd });
+  if (process.platform === "win32")
+    execFileSync("tar.exe", ["-a", "-cf", destination, ...entries], { cwd });
+  else execFileSync("zip", ["-qr", destination, ...entries], { cwd });
 };
 try {
   const firmware = path.join(temp, "firmware");
