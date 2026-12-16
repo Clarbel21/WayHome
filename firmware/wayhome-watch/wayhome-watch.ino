@@ -385,7 +385,13 @@ void loop() {
   static uint32_t lastKeyPoll = 0;
   static bool wasPresenting = false;
   const bool presenting = presentation::active();
-  if (presenting != wasPresenting) { power.clearIrqStatus(); lastKeyPoll = millis(); }
+  if (presenting != wasPresenting) {
+    constexpr uint32_t presentationRefreshMs = 16;
+    lv_timer_set_period(lv_display_get_refr_timer(disp),
+                        presenting ? presentationRefreshMs : LV_DEF_REFR_PERIOD);
+    power.clearIrqStatus();
+    lastKeyPoll = millis();
+  }
   wasPresenting = presenting;
   if (millis() - lastKeyPoll >= 50) {
     lastKeyPoll = millis();

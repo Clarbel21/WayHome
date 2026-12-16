@@ -65,6 +65,8 @@ watch here**. Check the hardware before relying on it for the presentation.
 ## Hardware acceptance checks
 
 - Compare the face, mouth poses, garden/bakery/home photos on both displays.
+- During a spoken line, watch for missing mouth poses, skipped blinks, and
+  horizontal tearing. Compare an idle face, a spoken line, and a full photo change.
 - Advance once from each physical input and once from Space; each advances once.
 - Unplug/reconnect Bluetooth: further advances pause until the watch reconnects.
 - Remove or mismatch the SD files: pairing must report missing media instead of
@@ -89,6 +91,11 @@ website watch canvas renders that acknowledged pose. Session/revision and button
 sequence checks discard stale or duplicate advances. A heartbeat lease pauses
 physical advances after a lost connection. The existing SOS characteristic stays
 available, including while disconnected; urgent requests survive reconnect.
+
+The presentation display checks for redraws every 16 ms. Mouth and eye
+changes invalidate their own rectangles. Scene changes redraw the base image,
+and heartbeat packets leave an unchanged picture alone. The browser samples
+blinks on animation frames and keeps mouth cues tied to the recorded line.
 
 The new channel does not fabricate GPS, wear or pulse observations. Legacy
 screens/BLE stay available outside presentation mode. Re-export media with

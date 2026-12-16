@@ -68,6 +68,8 @@ export class PresentationWatchLink {
   private callCapable = false;
   private stopListeners: (() => void)[] = [];
   private timer: ReturnType<typeof setInterval> | undefined;
+  private animationFrame = 0;
+  private blink = false;
   private inputEnabled = true;
   private generation = 0;
   private active = false;
@@ -102,6 +104,17 @@ export class PresentationWatchLink {
       this.inputEnabled
     );
   }
+  private sampleBlink = () => {
+    if (!this.characteristic || !this.active) return;
+    this.animationFrame = requestAnimationFrame(this.sampleBlink);
+    const eye = document.querySelector(".voice-watch .soft-sprout-eye");
+    const transform = eye ? getComputedStyle(eye).transform : "none";
+    const blink =
+      transform !== "none" && new DOMMatrixReadOnly(transform).m22 < 0.5;
+    if (blink === this.blink) return;
+    this.blink = blink;
+    this.update();
+  };
   private frame(): Omit<WatchFrame, "session" | "revision"> {
     const s = useStore.getState(),
       v = useVoiceSession.getState(),
@@ -169,12 +182,8 @@ export class PresentationWatchLink {
       motion.active && !(flags & WatchFlag.Reduced)
         ? Math.max(0, SHAPES.indexOf(motion.shape))
         : 0;
-    const eye = document.querySelector(".soft-sprout-eye");
-    if (eye && !(flags & WatchFlag.Reduced)) {
-      const transform = getComputedStyle(eye).transform;
-      if (transform !== "none" && new DOMMatrixReadOnly(transform).m22 < 0.5)
-        flags |= WatchFlag.Blink;
-    }
+    if (!visual && this.blink && !(flags & WatchFlag.Reduced))
+      flags |= WatchFlag.Blink;
     const voice = useWatchVoice.getState();
     return {
       slide: flow.index,
@@ -442,6 +451,7 @@ export class PresentationWatchLink {
       this.run = -1;
       this.key = "";
       this.acknowledgedAt = Date.now();
+      this.sampleBlink();
       this.update();
     } catch (error) {
       if (generation !== this.generation) return;
@@ -460,6 +470,8 @@ export class PresentationWatchLink {
   }
   async disconnect() {
     ++this.generation;
+    cancelAnimationFrame(this.animationFrame);
+    this.blink = false;
     laptopSpeaks();
     const chr = this.characteristic,
       frame = this.desired;

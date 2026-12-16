@@ -30,6 +30,7 @@ export const mediaURL = (name: string) =>
   `${import.meta.env.BASE_URL}story/watch-kit/wayhome/presentation/${name}`;
 export class WatchMedia {
   private bytes = new Map<string, Uint8Array>();
+  private lastRender: { key: string; pixels: Uint8ClampedArray } | undefined;
   async load() {
     await Promise.all(
       watchPack.files.map(async (f) => {
@@ -60,8 +61,13 @@ export class WatchMedia {
     }
   }
   render(frame: WatchFrame) {
-    const out = new Uint8Array(watchPack.width * watchPack.height * 2);
     const variant = frame.flags & WatchFlag.Worried ? 1 : 0;
+    const blink = frame.flags & WatchFlag.Blink ? 1 : 0;
+    const key = frame.visual
+      ? `photo:${frame.visual}`
+      : `face:${variant}:${frame.mouth}:${blink}`;
+    if (this.lastRender?.key === key) return this.lastRender.pixels;
+    const out = new Uint8Array(watchPack.width * watchPack.height * 2);
     const select = (kind: string, pose: number) =>
       watchPack.files.find(
         (f) => f.kind === kind && f.variant === variant && f.pose === pose,
@@ -77,7 +83,7 @@ export class WatchMedia {
     if (!frame.visual)
       for (const patch of [
         select("mouth", frame.mouth),
-        select("eyes", frame.flags & WatchFlag.Blink ? 1 : 0),
+        select("eyes", blink),
       ]) {
         if (!patch) continue;
         const data = this.bytes.get(patch.name)!;
@@ -95,6 +101,7 @@ export class WatchMedia {
       rgba[i * 4 + 2] = ((n & 31) * 255) / 31;
       rgba[i * 4 + 3] = 255;
     }
+    this.lastRender = { key, pixels: rgba };
     return rgba;
   }
 }
