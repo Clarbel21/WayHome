@@ -145,3 +145,15 @@ The everyday screens are minimal, with no buttons:
   home). Hold anywhere for 3 s = SOS.
 - **Talk**: Momo fills the screen (from the SD presentation pack), with her
   words on a dark band. Tap or press the side button = yes. Swipe right = bye.
+
+## Motion sensor acts
+
+The QMI8658 accelerometer is read about 25 times a second (`motion.cpp`).
+
+- **Heartbeat**: the simulated reading rests around 70 bpm, rises while she
+  moves (up to about 118) and eases back down over about 30 s.
+- **Calling Momo**: while a call rings, Momo holds a buzzing phone to her
+  cheek with sound waves; on the call she holds it still (`momo_fx.cpp`).
+  The everyday Call screen uses the same Momo when the SD pack is present.
+- **Dizzy Momo**: shake the bracelet hard and Momo sways, with swirly eyes
+  and stars circling her head, for 3 s (with a short buzz).

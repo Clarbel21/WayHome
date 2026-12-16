@@ -8,6 +8,8 @@
 #include "quiz_images.h"
 #include "emoji_images.h"
 #include "arrow_pop.h"
+#include "motion.h"
+#include "momo_fx.h"
 #include <HWCDC.h>
 
 extern HWCDC USBSerial;  // defined in wayhome-watch.ino
@@ -135,6 +137,30 @@ lv_obj_t *lblGamePrompt = nullptr;
 lv_obj_t *lblGameStep = nullptr;
 lv_obj_t *lblCallStatus = nullptr;
 lv_obj_t *callPulse = nullptr;  // soft green ring behind the phone while ringing
+// With the SD presentation pack: Momo fills the call screen and holds a phone.
+lv_obj_t *imgCallMomo = nullptr, *callMomoPhone = nullptr, *callDisc = nullptr,
+         *callPill = nullptr, *callEnd = nullptr;
+bool callMomoTried = false;
+void call_use_momo() {
+  if (callMomoTried || imgCallMomo == nullptr) return;
+  callMomoTried = true;
+  const void *momo = presentation::momoPicture();
+  if (momo == nullptr) return;  // keep the plain green phone layout
+  lv_image_set_src(imgCallMomo, momo);
+  lv_obj_clear_flag(imgCallMomo, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_flag(callDisc, LV_OBJ_FLAG_HIDDEN);
+  callPulse = nullptr;  // the phone in Momo's hand rings instead
+  lv_obj_clear_flag(callPill, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_parent(lblCallTitle, callPill);
+  lv_obj_set_parent(lblCallStatus, callPill);
+  lv_obj_set_width(lblCallTitle, 320);
+  lv_obj_set_width(lblCallStatus, 320);
+  lv_obj_align(lblCallTitle, LV_ALIGN_TOP_MID, 0, 12);
+  lv_obj_align(lblCallStatus, LV_ALIGN_TOP_MID, 0, 52);
+  lv_obj_set_pos(callEnd, 85, 418);
+  lv_obj_set_height(callEnd, 64);
+  lv_obj_move_foreground(callEnd);
+}
 
 void call_pulse_size(void *obj, int32_t v) {
   lv_obj_set_size(static_cast<lv_obj_t *>(obj), v, v);
@@ -143,7 +169,12 @@ void call_pulse_size(void *obj, int32_t v) {
 
 // One place for the call screen's status line; the ring pulses only while ringing.
 void call_set_status(const char *text, bool ringing) {
+  call_use_momo();
   if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, text);
+  momofx::phoneShow(callMomoPhone, callMomoPhone && imgCallMomo &&
+                                           !lv_obj_has_flag(imgCallMomo, LV_OBJ_FLAG_HIDDEN)
+                                       ? (ringing ? 1 : 2)
+                                       : 0);
   if (callPulse == nullptr) return;
   lv_anim_delete(callPulse, call_pulse_size);
   if (!ringing) {
@@ -917,11 +948,13 @@ void make_sos(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h,
 
 // Main screen, Apple-Watch-style: a heartbeat half-circle and one Call
 // button, nothing else. The bracelet has no pulse sensor, so the number is
-// a calm simulated reading (66-78 bpm) for the demo.
+// simulated for the demo, but it follows real movement from the motion
+// sensor: it rises while she moves and settles when she rests.
 lv_obj_t *arcHeart = nullptr;
 lv_obj_t *lblHeartBpm = nullptr;
 lv_obj_t *dotHeart = nullptr;
 int32_t heartBpm = 72;
+int32_t heartRest = 70, heartAnimBpm = 0;
 
 void heart_dot_size(void *obj, int32_t v) {
   lv_obj_set_size(static_cast<lv_obj_t *>(obj), v, v);
@@ -939,19 +972,24 @@ void heart_beat_restart() {
   lv_anim_set_values(&a, 14, 22);
   lv_anim_set_duration(&a, 140);
   lv_anim_set_reverse_duration(&a, 220);
+  heartAnimBpm = heartBpm;
   lv_anim_set_repeat_delay(&a, 60000 / heartBpm - 360);
   lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
   lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
   lv_anim_start(&a);
 }
 
+// Resting about 70 bpm with a gentle drift; moving raises it (up to ~118)
+// and it eases back down over half a minute, like a real pulse.
 void heart_timer_cb(lv_timer_t *t) {
   LV_UNUSED(t);
-  heartBpm += (int32_t)(esp_random() % 5) - 2;  // gentle drift
-  heartBpm = LV_CLAMP(66, heartBpm, 78);
+  if (esp_random() % 4 == 0) heartRest = LV_CLAMP(66, heartRest + (int32_t)(esp_random() % 3) - 1, 74);
+  const int32_t target = heartRest + (int32_t)(motion::effort() * 48.0f);
+  if (heartBpm < target) heartBpm += LV_MIN(3, target - heartBpm);
+  else if (heartBpm > target) heartBpm -= LV_MIN(2, heartBpm - target);
   if (lblHeartBpm) lv_label_set_text_fmt(lblHeartBpm, "%d", (int)heartBpm);
   if (arcHeart) lv_arc_set_value(arcHeart, heartBpm);
-  heart_beat_restart();
+  if (LV_ABS(heartBpm - heartAnimBpm) >= 3) heart_beat_restart();
 }
 
 void build_home_screen() {
@@ -1004,7 +1042,7 @@ void build_home_screen() {
   lv_obj_add_event_cb(call, simple_hold_cb, LV_EVENT_ALL, nullptr);
   lv_obj_add_event_cb(scrHome, simple_hold_cb, LV_EVENT_ALL, nullptr);
 
-  lv_timer_create(heart_timer_cb, 3000, nullptr);
+  lv_timer_create(heart_timer_cb, 1000, nullptr);
   heart_beat_restart();
 
   // During a presentation, a swipe either way slides back to Momo. The
@@ -1391,6 +1429,23 @@ void build_call_pick_screen() {
 void build_call_screen() {
   scrCall = new_screen(0x101d17);
   lv_obj_clear_flag(scrCall, LV_OBJ_FLAG_SCROLLABLE);
+  imgCallMomo = lv_image_create(scrCall);
+  lv_obj_set_pos(imgCallMomo, 0, 0);
+  lv_obj_clear_flag(imgCallMomo, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(imgCallMomo, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(imgCallMomo, LV_OBJ_FLAG_HIDDEN);
+  callMomoPhone = momofx::phoneCreate(imgCallMomo);
+  callPill = lv_obj_create(scrCall);
+  lv_obj_set_size(callPill, 330, 92);
+  lv_obj_align(callPill, LV_ALIGN_TOP_MID, 0, 30);
+  lv_obj_set_style_radius(callPill, 28, 0);
+  lv_obj_set_style_bg_color(callPill, lv_color_hex(0x0f231b), 0);
+  lv_obj_set_style_bg_opa(callPill, LV_OPA_80, 0);
+  lv_obj_set_style_border_width(callPill, 0, 0);
+  lv_obj_set_style_pad_all(callPill, 0, 0);
+  lv_obj_clear_flag(callPill, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(callPill, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(callPill, LV_OBJ_FLAG_HIDDEN);
 
   callPulse = lv_obj_create(scrCall);
   lv_obj_set_style_radius(callPulse, LV_RADIUS_CIRCLE, 0);
@@ -1402,7 +1457,7 @@ void build_call_screen() {
   call_pulse_size(callPulse, 136);
   lv_obj_add_flag(callPulse, LV_OBJ_FLAG_HIDDEN);
 
-  lv_obj_t *disc = lv_obj_create(scrCall);
+  lv_obj_t *disc = callDisc = lv_obj_create(scrCall);
   lv_obj_set_size(disc, 132, 132);
   lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 94);
   lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
@@ -1416,7 +1471,7 @@ void build_call_screen() {
   lblCallTitle = add_wrapped(scrCall, "Calling family", &lv_font_montserrat_30, INK, 262);
   lblCallStatus = add_wrapped(scrCall, "Ringing...", &lv_font_montserrat_20, MUTED, 306);
 
-  lv_obj_t *end = add_button(scrCall, 85, 376, 240, 76, 0xd05a5a, 38);
+  lv_obj_t *end = callEnd = add_button(scrCall, 85, 376, 240, 76, 0xd05a5a, 38);
   lv_obj_t *endText = add_label(end, "End call", &lv_font_montserrat_26, 0xfffefa);
   lv_obj_center(endText);
   lv_obj_add_event_cb(end, call_back_cb, LV_EVENT_CLICKED, nullptr);

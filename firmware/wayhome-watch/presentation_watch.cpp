@@ -6,6 +6,9 @@
 #include "ble_service.h"
 #include "watch_ui.h"
 #include "arrow_pop.h"
+#include "momo_fx.h"
+#include "motion.h"
+#include "haptic.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <SD.h>
@@ -26,7 +29,8 @@ uint32_t lastFrameAt=0,pressAt=0,localSosRevision=0;bool pressing=false,holdSent
 bool peek=false,gestured=false;
 uint16_t sequence=0;uint8_t status=1,retiredIndex=0,spokenClip=0,spokenToken=0;uint32_t retired[8]={};
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
-lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr,*arrow=nullptr;
+lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr,*arrow=nullptr,*fxPhone=nullptr,*fxDizzy=nullptr;
+uint32_t dizzyUntil=0;
 // Staged call card at the top of the screen; Momo (or the location photo) stays visible below.
 lv_obj_t *callCard=nullptr,*callIcon=nullptr,*callIconLabel=nullptr,*callName=nullptr,*callStatus=nullptr;
 uint8_t shownCall=0;uint32_t callAt=0,callSecond=0xffffffffU;
@@ -99,6 +103,9 @@ void build(){
  screen=lv_obj_create(nullptr);lv_obj_set_style_bg_color(screen,lv_color_hex(0x20372b),0);lv_obj_set_style_pad_all(screen,0,0);lv_obj_remove_flag(screen,LV_OBJ_FLAG_SCROLLABLE);
  descriptor.header={LV_IMAGE_HEADER_MAGIC,LV_COLOR_FORMAT_RGB565,0,410,502,820,0};descriptor.data_size=410U*502U*2U;descriptor.data=pixels;
  image=lv_image_create(screen);lv_image_set_src(image,&descriptor);lv_obj_set_pos(image,0,0);lv_obj_remove_flag(image,LV_OBJ_FLAG_CLICKABLE);
+ lv_obj_remove_flag(image,LV_OBJ_FLAG_SCROLLABLE);
+ // Momo's little acts: a phone at her cheek on calls, dizzy after a shake.
+ fxPhone=momofx::phoneCreate(image);fxDizzy=momofx::dizzyCreate(image);
  edge=lv_obj_create(screen);lv_obj_set_size(edge,410,502);lv_obj_set_style_bg_opa(edge,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(edge,2,0);lv_obj_set_style_border_color(edge,lv_color_hex(0xe68170),0);lv_obj_remove_flag(edge,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);
  callCard=lv_obj_create(screen);lv_obj_set_size(callCard,370,LV_SIZE_CONTENT);lv_obj_align(callCard,LV_ALIGN_TOP_MID,0,22);
  lv_obj_set_style_radius(callCard,30,0);lv_obj_set_style_bg_color(callCard,lv_color_hex(0x0f231b),0);lv_obj_set_style_bg_opa(callCard,LV_OPA_80,0);lv_obj_set_style_border_width(callCard,0,0);lv_obj_set_style_pad_all(callCard,16,0);
@@ -225,6 +232,13 @@ bool tick(){
  if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
  tickCall();
  breathe(!peek&&!lost&&!status&&current.visual==0&&!(current.flags&URGENT));
+ {const bool face=!peek&&!lost&&!status&&current.visual==0;
+  momofx::phoneShow(fxPhone,face?(current.call==CALL_RINGING?1:current.call==CALL_CONNECTED?2:0):0);
+  // Shake the bracelet hard: Momo sways and goes dizzy for 3 s.
+  if(motion::takeShake()&&face&&!(current.flags&URGENT)&&!localSosPending){
+   dizzyUntil=millis()+3000;if(!dizzyUntil)dizzyUntil=1;momofx::dizzyShow(fxDizzy,true);momofx::sway(image,2600);haptic::nudge();
+  }
+  if(dizzyUntil&&((int32_t)(millis()-dizzyUntil)>=0||!face)){dizzyUntil=0;momofx::dizzyShow(fxDizzy,false);}}
  {const uint8_t v=current.visual;const bool route=!peek&&!lost&&!status&&!localSosPending&&!(current.flags&URGENT)&&current.call==CALL_NONE&&v>=1&&v<=3;
   arrowpop::show(arrow,route?(v==1?arrowpop::UP:arrowpop::LEFT):arrowpop::HIDE);}
  if(peek)return false; // the everyday screens run until the next cue

@@ -40,6 +40,7 @@
 
 #include "XPowersLib.h"
 #include "SensorQMI8658.hpp"
+#include "motion.h"
 #include "SensorPCF85063.hpp"
 
 #include "HWCDC.h"
@@ -131,13 +132,20 @@ uint32_t lastWearPushMs = 0;
 float motionEma = 0.0f;
 bool wearPendingPush = false;
 
-void imu_task_1hz() {
+// Fast read (~25 Hz) for the heartbeat effort and shake detection; the 1 Hz
+// wear logic below uses the latest sample.
+float lastDev = 0.0f;
+void imu_poll() {
   if (!imuOk) return;
   float x, y, z;
   if (!qmi.getDataReady() || !qmi.getAccelerometer(x, y, z)) return;
+  motion::sample(x, y, z, millis());
+  lastDev = fabsf(sqrtf(x * x + y * y + z * z) - 1.0f);
+}
 
-  float mag = sqrtf(x * x + y * y + z * z);
-  float dev = fabsf(mag - 1.0f);
+void imu_task_1hz() {
+  if (!imuOk) return;
+  const float dev = lastDev;
   motionEma = 0.3f * dev + 0.7f * motionEma;
   if (motionEma > MOTION_ACTIVE_G) lastActiveMs = millis();
 
@@ -313,8 +321,9 @@ void setup() {
 
   // IMU: low-power accelerometer only (gyro off saves power)
   if (qmi.begin(Wire, QMI8658_L_SLAVE_ADDRESS, IIC_SDA, IIC_SCL)) {
-    qmi.configAccelerometer(SensorQMI8658::ACC_RANGE_4G,
-                            SensorQMI8658::ACC_ODR_LOWPOWER_21Hz,
+    // 8 g range and 128 Hz so a hard shake isn't clipped or missed.
+    qmi.configAccelerometer(SensorQMI8658::ACC_RANGE_8G,
+                            SensorQMI8658::ACC_ODR_LOWPOWER_128Hz,
                             SensorQMI8658::LPF_MODE_0);
     qmi.enableAccelerometer();
     imuOk = true;
@@ -418,8 +427,13 @@ void loop() {
 #endif
 
   static uint32_t lastImuMs = 0;
+  static uint32_t lastPollMs = 0;
   static uint32_t lastBatteryMs = 0;
   uint32_t now = millis();
+  if (now - lastPollMs >= 40) {
+    lastPollMs = now;
+    imu_poll();
+  }
   if (now - lastImuMs >= 1000) {
     lastImuMs = now;
     imu_task_1hz();
