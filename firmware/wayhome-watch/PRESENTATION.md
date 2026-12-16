@@ -117,11 +117,12 @@ older firmware keeps working. Nothing is dialled.
 ## Peek at the everyday screens
 
 While the presentation is connected, swipe left or right on Momo to slide to
-the 4 buttons (Home, Call, Talk, Game), like turning phone pages. A swipe is
-never a tap, so it never moves the slides on. Swipe either way on the 4
-buttons, or let the next presentation cue arrive (Next, a call, the police
-step, an SOS), to return to Momo. The 4-button screen has no SOS bar: hold
-anywhere on it for 3 s instead. Those screens don't change the story. The
+the main screen (a heartbeat half-circle and one "Call family" button), like
+turning phone pages. A swipe is never a tap, so it never moves the slides on.
+Swipe either way on the main screen, or let the next presentation cue arrive (Next, a call, the police
+step, an SOS), to return to Momo. There is no SOS bar: hold anywhere for 3 s
+instead. The bracelet has no pulse sensor, so the heartbeat (66-78 bpm) is
+simulated for the demo. Those screens don't change the story. The
 everyday screens use the same dark forest palette as Momo.
 
 ## Route arrow and minimal screens

@@ -886,59 +886,97 @@ void make_sos(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h,
   lv_obj_add_event_cb(p->btn, sos_btn_event_cb, LV_EVENT_PRESS_LOST, p);
 }
 
+// Main screen, Apple-Watch-style: a heartbeat half-circle and one Call
+// button, nothing else. The bracelet has no pulse sensor, so the number is
+// a calm simulated reading (66-78 bpm) for the demo.
+lv_obj_t *arcHeart = nullptr;
+lv_obj_t *lblHeartBpm = nullptr;
+lv_obj_t *dotHeart = nullptr;
+int32_t heartBpm = 72;
+
+void heart_dot_size(void *obj, int32_t v) {
+  lv_obj_set_size(static_cast<lv_obj_t *>(obj), v, v);
+  lv_obj_align(static_cast<lv_obj_t *>(obj), LV_ALIGN_TOP_MID, -46, 156 - v / 2);
+}
+
+// One soft "beat" of the red dot per heartbeat.
+void heart_beat_restart() {
+  if (dotHeart == nullptr) return;
+  lv_anim_delete(dotHeart, heart_dot_size);
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, dotHeart);
+  lv_anim_set_exec_cb(&a, heart_dot_size);
+  lv_anim_set_values(&a, 14, 22);
+  lv_anim_set_duration(&a, 140);
+  lv_anim_set_reverse_duration(&a, 220);
+  lv_anim_set_repeat_delay(&a, 60000 / heartBpm - 360);
+  lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+  lv_anim_start(&a);
+}
+
+void heart_timer_cb(lv_timer_t *t) {
+  LV_UNUSED(t);
+  heartBpm += (int32_t)(esp_random() % 5) - 2;  // gentle drift
+  heartBpm = LV_CLAMP(66, heartBpm, 78);
+  if (lblHeartBpm) lv_label_set_text_fmt(lblHeartBpm, "%d", (int)heartBpm);
+  if (arcHeart) lv_arc_set_value(arcHeart, heartBpm);
+  heart_beat_restart();
+}
+
 void build_home_screen() {
-  scrHome = new_screen(CREAM);
+  scrHome = new_screen(0x101d17);
+  lv_obj_clear_flag(scrHome, LV_OBJ_FLAG_SCROLLABLE);
 
-  // Status bar (.watch-status): time | greeting | dot + battery
-  // The 2.06" AMOLED has rounded corners: anything within ~48 px of a corner
-  // is cut off, so the status row sits inward and the greeting gets its own line.
-  lblClock = add_label(scrHome, "--:--", &lv_font_montserrat_16, INK);
-  lv_obj_align(lblClock, LV_ALIGN_TOP_LEFT, 67, 14);
+  arcHeart = lv_arc_create(scrHome);
+  lv_obj_set_size(arcHeart, 320, 320);
+  lv_obj_set_pos(arcHeart, 45, 100);
+  lv_arc_set_rotation(arcHeart, 0);
+  lv_arc_set_bg_angles(arcHeart, 180, 360);
+  lv_arc_set_range(arcHeart, 0, 130);
+  lv_arc_set_value(arcHeart, heartBpm);
+  lv_obj_remove_style(arcHeart, nullptr, LV_PART_KNOB);
+  lv_obj_clear_flag(arcHeart, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_arc_width(arcHeart, 22, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(arcHeart, 22, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(arcHeart, lv_color_hex(0x2a4334), LV_PART_MAIN);
+  lv_obj_set_style_arc_color(arcHeart, lv_color_hex(0xe8727a), LV_PART_INDICATOR);
+  lv_obj_set_style_arc_rounded(arcHeart, true, LV_PART_MAIN);
+  lv_obj_set_style_arc_rounded(arcHeart, true, LV_PART_INDICATOR);
 
-  // "Hi Alex! I'm Sprout." once the web sends the wearer's first name.
-  lblName = add_label(scrHome, "I'm Momo.", &lv_font_montserrat_18, INK);
-  lv_label_set_long_mode(lblName, LV_LABEL_LONG_DOT);
-  lv_obj_set_width(lblName, 300);
-  lv_obj_set_style_text_align(lblName, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(lblName, LV_ALIGN_TOP_MID, 0, 36);
+  dotHeart = lv_obj_create(scrHome);
+  lv_obj_set_style_radius(dotHeart, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(dotHeart, lv_color_hex(0xe8727a), 0);
+  lv_obj_set_style_border_width(dotHeart, 0, 0);
+  lv_obj_clear_flag(dotHeart, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(dotHeart, LV_OBJ_FLAG_SCROLLABLE);
+  heart_dot_size(dotHeart, 14);
+  lv_obj_t *heartWord = add_label(scrHome, "Heart", &lv_font_montserrat_22, 0xe8727a);
+  lv_obj_align(heartWord, LV_ALIGN_TOP_MID, 12, 143);
 
-  lblBattery = add_label(scrHome, "--%", &lv_font_montserrat_14, MUTED);
-  lv_obj_align(lblBattery, LV_ALIGN_TOP_RIGHT, -70, 15);
+  lblHeartBpm = add_label(scrHome, "72", &lv_font_montserrat_48, INK);
+  lv_obj_set_width(lblHeartBpm, 200);
+  lv_obj_set_style_text_align(lblHeartBpm, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(lblHeartBpm, LV_ALIGN_TOP_MID, 0, 186);
+  lv_obj_set_style_transform_scale(lblHeartBpm, 256 * 3 / 2, 0);
+  lv_obj_set_style_transform_pivot_x(lblHeartBpm, 100, 0);
+  lv_obj_set_style_transform_pivot_y(lblHeartBpm, 28, 0);
 
-  lblBatteryIcon = add_label(scrHome, LV_SYMBOL_BATTERY_EMPTY, &lv_font_montserrat_16, MUTED);
-  lv_obj_align(lblBatteryIcon, LV_ALIGN_TOP_RIGHT, -112, 14);
+  lv_obj_t *unit = add_label(scrHome, "beats per minute", &lv_font_montserrat_18, MUTED);
+  lv_obj_align(unit, LV_ALIGN_TOP_MID, 0, 264);
 
-  dotBle = lv_obj_create(scrHome);
-  lv_obj_set_size(dotBle, 11, 11);
-  lv_obj_align(dotBle, LV_ALIGN_TOP_RIGHT, -142, 18);
-  lv_obj_set_style_radius(dotBle, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(dotBle, lv_color_hex(0x7d8f80), 0);
-  lv_obj_set_style_border_width(dotBle, 0, 0);
-
-  // Simplified emoji home (TEAM_PLAN v2): 2x2 tiles - Home / Call / Talk /
-  // Game - matching the web watch and the sketch in issue #4.
-  const char *tileLabels[4] = {"Home", "Call", "Talk", "Game"};
-  // Same emoji as the web watch tiles: 🏠 📞 💬 🎮 (emoji_images.cpp).
-  const lv_image_dsc_t *tileEmoji[4] = {&wh_emoji_home_img, &wh_emoji_call_img,
-                                        &wh_emoji_talk_img, &wh_emoji_game_img};
-  // Only the 4 buttons: no SOS bar. Hold anywhere (a tile too) for 3 s = SOS.
-  for (int i = 0; i < 4; i++) {
-    int col = i % 2;
-    int row = i / 2;
-    lv_obj_t *tile =
-        add_button(scrHome, 22 + col * 188, 66 + row * 196, 178, 186, SURFACE, 22);
-    lv_obj_set_style_border_color(tile, lv_color_hex(PALE), 0);
-    lv_obj_set_style_border_width(tile, 2, 0);
-    lv_obj_t *icon = lv_image_create(tile);
-    lv_image_set_src(icon, tileEmoji[i]);
-    lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 28);
-    lv_obj_t *text = add_label(tile, tileLabels[i], &lv_font_montserrat_24, INK);
-    lv_obj_align(text, LV_ALIGN_TOP_MID, 0, 120);
-    lv_obj_add_event_cb(tile, tile_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    lv_obj_add_event_cb(tile, simple_hold_cb, LV_EVENT_ALL, nullptr);
-  }
+  // The only button. Hold anywhere (the button too) for 3 s = SOS.
+  lv_obj_t *call = add_button(scrHome, 55, 372, 300, 80, 0x5fae63, 40);
+  lv_obj_t *callText = add_label(call, LV_SYMBOL_CALL "  Call family",
+                                 &lv_font_montserrat_28, 0x0f231b);
+  lv_obj_center(callText);
+  lv_obj_add_event_cb(call, route_call_cb, LV_EVENT_CLICKED, nullptr);
+  lv_obj_add_event_cb(call, simple_hold_cb, LV_EVENT_ALL, nullptr);
   lv_obj_add_event_cb(scrHome, simple_hold_cb, LV_EVENT_ALL, nullptr);
+
+  lv_timer_create(heart_timer_cb, 3000, nullptr);
+  heart_beat_restart();
 
   // During a presentation, a swipe either way slides back to Momo. The
   // swipe never also taps the tile it started on.
@@ -1592,7 +1630,7 @@ bool init() {
 
 void sync() {
   if (presentation::tick()) return;
-  if (lblBattery == nullptr) return;
+  if (scrHome == nullptr) return;
 
   // Screen mirror from the web app: the AMOLED follows the web watch, and
   // its route position is the gate-checked source of truth while guidance
