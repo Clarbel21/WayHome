@@ -31,6 +31,22 @@ uint16_t sequence=0;uint8_t status=1,retiredIndex=0,spokenClip=0,spokenToken=0;u
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
 lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr,*arrow=nullptr,*fxPhone=nullptr,*fxDizzy=nullptr;
 uint32_t dizzyUntil=0;
+// Momo's storyboard acts (SD /wayhome/momo/act-1..6.raw, 410x502 RGB565):
+// 0 lift, 1 call, 2 listen (phone); 3 sway, 4 wobble, 5 settle (shake).
+// Without them the drawn phone / dizzy overlays stand in.
+constexpr int ACT_COUNT=6;constexpr uint32_t ACT_BYTES=410U*502U*2U;
+uint8_t *acts[ACT_COUNT]={};lv_image_dsc_t actDesc[ACT_COUNT]={};bool actsReady=false;
+int shownAct=-1;uint32_t shakeAt=0;bool shaking=false;
+void loadActs(){
+ for(int i=0;i<ACT_COUNT;i++){
+  char path[40];snprintf(path,sizeof(path),"/wayhome/momo/act-%d.raw",i+1);File f=SD.open(path);
+  if(!f||f.size()!=ACT_BYTES){USBSerial.printf("[MOMO] %s missing - drawn acts instead\n",path);return;}
+  acts[i]=(uint8_t*)heap_caps_malloc(ACT_BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);if(!acts[i])return;
+  if(f.read(acts[i],ACT_BYTES)!=int(ACT_BYTES))return;
+  actDesc[i].header={LV_IMAGE_HEADER_MAGIC,LV_COLOR_FORMAT_RGB565,0,410,502,820,0};actDesc[i].data_size=ACT_BYTES;actDesc[i].data=acts[i];
+ }
+ actsReady=true;USBSerial.println("[MOMO] storyboard acts loaded");
+}
 // Staged call card at the top of the screen; Momo (or the location photo) stays visible below.
 lv_obj_t *callCard=nullptr,*callIcon=nullptr,*callIconLabel=nullptr,*callName=nullptr,*callStatus=nullptr;
 uint8_t shownCall=0;uint32_t callAt=0,callSecond=0xffffffffU;
@@ -58,6 +74,7 @@ bool load(unsigned index,uint8_t *dest){
 }
 void prepare(){
  pixels=(uint8_t*)heap_caps_malloc(410U*502U*2U,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);if(!pixels)return;
+ loadActs();
  for(unsigned i=0;i<PRESENTATION_ASSET_COUNT;i++){
   const auto &a=PRESENTATION_ASSETS[i];
   if(a.kind!=3){cache[i]=(uint8_t*)heap_caps_malloc(a.bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);if(!cache[i])return;}
@@ -182,6 +199,7 @@ void endPeek(bool fromRight){
  if(screen)lv_screen_load_anim(screen,fromRight?LV_SCR_LOAD_ANIM_MOVE_LEFT:LV_SCR_LOAD_ANIM_MOVE_RIGHT,280,0,false);
 }
 bool peeking(){return enabled&&peek;}
+const void *actPicture(int i){return actsReady&&i>=0&&i<ACT_COUNT?&actDesc[i]:nullptr;}
 const void *momoPicture(){
  // Calm Momo face from the SD presentation pack (already in PSRAM), for the
  // everyday Talk screen. Mouth closed, eyes open; nullptr if the SD is missing.
@@ -232,13 +250,23 @@ bool tick(){
  if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
  tickCall();
  breathe(!peek&&!lost&&!status&&current.visual==0&&!(current.flags&URGENT));
- {const bool face=!peek&&!lost&&!status&&current.visual==0;
-  momofx::phoneShow(fxPhone,face?(current.call==CALL_RINGING?1:current.call==CALL_CONNECTED?2:0):0);
-  // Shake the bracelet hard: Momo sways and goes dizzy for 3 s.
+ {const bool face=!peek&&!lost&&!status&&current.visual==0;const uint32_t now=millis();
+  // Shake the bracelet hard: Momo sways, wobbles dizzily, then settles (3 s).
   if(motion::takeShake()&&face&&!(current.flags&URGENT)&&!localSosPending){
-   dizzyUntil=millis()+3000;if(!dizzyUntil)dizzyUntil=1;momofx::dizzyShow(fxDizzy,true);momofx::sway(image,2600);haptic::nudge();
+   shaking=true;shakeAt=now;momofx::sway(image,1900);haptic::nudge();
+   if(!actsReady){dizzyUntil=now+3000;if(!dizzyUntil)dizzyUntil=1;momofx::dizzyShow(fxDizzy,true);}
   }
-  if(dizzyUntil&&((int32_t)(millis()-dizzyUntil)>=0||!face)){dizzyUntil=0;momofx::dizzyShow(fxDizzy,false);}}
+  if(shaking&&(now-shakeAt>=3000||!face))shaking=false;
+  if(dizzyUntil&&((int32_t)(now-dizzyUntil)>=0||!face)){dizzyUntil=0;momofx::dizzyShow(fxDizzy,false);}
+  int act=-1;
+  if(actsReady&&face){
+   if(shaking){const uint32_t t=now-shakeAt;act=t<450?3:t<1000?4:t<1400?3:t<1900?4:5;}
+   else if(current.call==CALL_RINGING)act=((now/700)%2)?1:0;          // lift, call, lift...
+   else if(current.call==CALL_CONNECTED)act=((now%2400)<600)?1:2;     // listen, chatting now and then
+  }
+  if(act!=shownAct){shownAct=act;lv_image_set_src(image,act<0?&descriptor:&actDesc[act]);lv_obj_invalidate(image);}
+  momofx::phoneShow(fxPhone,!actsReady&&face?(current.call==CALL_RINGING?1:current.call==CALL_CONNECTED?2:0):0);
+ }
  {const uint8_t v=current.visual;const bool route=!peek&&!lost&&!status&&!localSosPending&&!(current.flags&URGENT)&&current.call==CALL_NONE&&v>=1&&v<=3;
   arrowpop::show(arrow,route?(v==1?arrowpop::UP:arrowpop::LEFT):arrowpop::HIDE);}
  if(peek)return false; // the everyday screens run until the next cue

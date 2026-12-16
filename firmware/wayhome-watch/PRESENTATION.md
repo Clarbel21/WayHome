@@ -152,8 +152,13 @@ The QMI8658 accelerometer is read about 25 times a second (`motion.cpp`).
 
 - **Heartbeat**: the simulated reading rests around 70 bpm, rises while she
   moves (up to about 118) and eases back down over about 30 s.
-- **Calling Momo**: while a call rings, Momo holds a buzzing phone to her
-  cheek with sound waves; on the call she holds it still (`momo_fx.cpp`).
-  The everyday Call screen uses the same Momo when the SD pack is present.
-- **Dizzy Momo**: shake the bracelet hard and Momo sways, with swirly eyes
-  and stars circling her head, for 3 s (with a short buzz).
+- **Calling Momo**: while a call rings, Momo alternates the storyboard's
+  Lift and Call pictures; on the call she listens and chats now and then.
+  The everyday Call screen uses the same pictures.
+- **Dizzy Momo**: shake the bracelet hard and Momo sways, wobbles and
+  settles (3 s, with a short buzz).
+
+The storyboard pictures are SD files `/wayhome/momo/act-1.raw` to
+`act-6.raw` (copy `public/story/watch-kit/wayhome/momo/` to the card; made by
+`firmware/tools/make_momo_acts.py`). Without them, simple drawn stand-ins
+appear (`momo_fx.cpp`).

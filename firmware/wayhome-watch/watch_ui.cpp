@@ -141,12 +141,30 @@ lv_obj_t *callPulse = nullptr;  // soft green ring behind the phone while ringin
 lv_obj_t *imgCallMomo = nullptr, *callMomoPhone = nullptr, *callDisc = nullptr,
          *callPill = nullptr, *callEnd = nullptr;
 bool callMomoTried = false;
+bool callActs = false, callRinging = false;
+int callActShown = -1;
+// Ringing: lift, call, lift... On the call: listen, chatting now and then.
+void call_act_tick(lv_timer_t *t) {
+  LV_UNUSED(t);
+  if (lv_screen_active() != scrCall) return;
+  const uint32_t now = lv_tick_get();
+  const int act = callRinging ? ((now / 700) % 2 ? 1 : 0) : ((now % 2400) < 600 ? 1 : 2);
+  if (act == callActShown) return;
+  callActShown = act;
+  lv_image_set_src(imgCallMomo, presentation::actPicture(act));
+}
 void call_use_momo() {
   if (callMomoTried || imgCallMomo == nullptr) return;
   callMomoTried = true;
-  const void *momo = presentation::momoPicture();
+  // Best: the storyboard acts (Momo lifts and talks on her own phone).
+  callActs = presentation::actPicture(0) != nullptr;
+  const void *momo = callActs ? presentation::actPicture(0) : presentation::momoPicture();
   if (momo == nullptr) return;  // keep the plain green phone layout
   lv_image_set_src(imgCallMomo, momo);
+  if (callActs) {
+    callMomoPhone = nullptr;  // she already holds a phone in the pictures
+    lv_timer_create(call_act_tick, 100, nullptr);
+  }
   lv_obj_clear_flag(imgCallMomo, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(callDisc, LV_OBJ_FLAG_HIDDEN);
   callPulse = nullptr;  // the phone in Momo's hand rings instead
@@ -170,6 +188,7 @@ void call_pulse_size(void *obj, int32_t v) {
 // One place for the call screen's status line; the ring pulses only while ringing.
 void call_set_status(const char *text, bool ringing) {
   call_use_momo();
+  callRinging = ringing;
   if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, text);
   momofx::phoneShow(callMomoPhone, callMomoPhone && imgCallMomo &&
                                            !lv_obj_has_flag(imgCallMomo, LV_OBJ_FLAG_HIDDEN)

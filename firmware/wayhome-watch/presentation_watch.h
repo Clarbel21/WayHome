@@ -10,6 +10,7 @@ void disconnected();
 void advanceButton(); // short PMIC side-key press; face tap uses the same event.
 bool active();
 void endPeek(bool fromRight); // slide back to Momo from the 4 buttons (a swipe either way).
-const void *momoPicture(); // calm Momo face (410x502) or nullptr without the SD pack.
+const void *momoPicture();
+const void *actPicture(int i); // storyboard act 0-5 (lift, call, listen, sway, wobble, settle) or nullptr. // calm Momo face (410x502) or nullptr without the SD pack.
 bool peeking(); // true while the everyday screens are peeked at during a presentation.
 }
