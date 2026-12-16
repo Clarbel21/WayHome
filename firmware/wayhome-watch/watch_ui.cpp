@@ -134,6 +134,34 @@ lv_obj_t *lblTalkReply = nullptr;
 lv_obj_t *lblGamePrompt = nullptr;
 lv_obj_t *lblGameStep = nullptr;
 lv_obj_t *lblCallStatus = nullptr;
+lv_obj_t *callPulse = nullptr;  // soft green ring behind the phone while ringing
+
+void call_pulse_size(void *obj, int32_t v) {
+  lv_obj_set_size(static_cast<lv_obj_t *>(obj), v, v);
+  lv_obj_align(static_cast<lv_obj_t *>(obj), LV_ALIGN_TOP_MID, 0, 160 - v / 2);
+}
+
+// One place for the call screen's status line; the ring pulses only while ringing.
+void call_set_status(const char *text, bool ringing) {
+  if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, text);
+  if (callPulse == nullptr) return;
+  lv_anim_delete(callPulse, call_pulse_size);
+  if (!ringing) {
+    lv_obj_add_flag(callPulse, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  lv_obj_clear_flag(callPulse, LV_OBJ_FLAG_HIDDEN);
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, callPulse);
+  lv_anim_set_exec_cb(&a, call_pulse_size);
+  lv_anim_set_values(&a, 136, 196);
+  lv_anim_set_duration(&a, 900);
+  lv_anim_set_reverse_duration(&a, 900);
+  lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+  lv_anim_start(&a);
+}
 
 // Settings widgets
 lv_obj_t *btnAttachment[3] = {nullptr, nullptr, nullptr};
@@ -385,7 +413,8 @@ void know_way_cb(lv_event_t *e) {
 void route_call_cb(lv_event_t *e) {
   LV_UNUSED(e);
   ble::publishCheckIn(0x04, 1);  // same as the home Call tile
-  if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
+  if (lblCallTitle != nullptr) lv_label_set_text(lblCallTitle, "Calling family");
+  call_set_status("Ringing...", true);
   audio::ringStart();  // ring now; the web confirms with code 17
   load_pending(scrCall, 17);
 }
@@ -435,7 +464,7 @@ void checkin_assist_cb(lv_event_t *e) {
   int which = (int)(intptr_t)lv_event_get_user_data(e);
   ble::publishCheckIn(0x04, (uint8_t)which);
   if (which == 1) {
-    if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
+    call_set_status("Ringing...", true);
     audio::ringStart();  // ring now; the web confirms with code 17
     load_pending(scrCall, 17);
   } else {
@@ -446,7 +475,7 @@ void checkin_assist_cb(lv_event_t *e) {
 void missed_call_cb(lv_event_t *e) {
   LV_UNUSED(e);
   ble::publishCheckIn(0x04, 1);
-  if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
+  call_set_status("Ringing...", true);
   audio::ringStart();  // ring now; the web confirms with code 17
   load_pending(scrCall, 17);
 }
@@ -1038,7 +1067,7 @@ void zone_decline_cb(lv_event_t *e) {
 void zone_call_cb(lv_event_t *e) {
   LV_UNUSED(e);
   ble::publishCheckIn(0x04, 1);
-  if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
+  call_set_status("Ringing...", true);
   load_pending(scrCall, 17);
 }
 
@@ -1257,7 +1286,7 @@ void call_pick_cb(lv_event_t *e) {
   static char title[32];
   snprintf(title, sizeof(title), "Calling %s", CALL_CONTACTS[i].name);
   if (lblCallTitle != nullptr) lv_label_set_text(lblCallTitle, title);
-  if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
+  call_set_status("Ringing...", true);
   audio::ringStart();  // ring now; the web confirms with code 17
   load_pending(scrCall, 17);
 }
@@ -1266,6 +1295,7 @@ void call_pick_cb(lv_event_t *e) {
 void call_back_cb(lv_event_t *e) {
   LV_UNUSED(e);
   audio::ringStop();
+  call_set_status("", false);
   ble::publishCheckIn(0x0A, 0);
   load_screen(scrHome);
 }
@@ -1286,8 +1316,7 @@ void try_next_cb(lv_event_t *e) {
 // Mirror codes 17 ringing, 18 answered, 19 no answer. contact: 1-based.
 void show_call_state(uint8_t code, uint8_t contact) {
   static char title[32];
-  const char *who = contact >= 1 && contact <= 3 ? CALL_CONTACTS[contact - 1].name
-                                                 : "family";
+  const char *who = "family";  // no real names on the bracelet
   if (code == 19) {
     audio::ringStop();
     tryNextIndex = contact >= 1 && contact <= 3 ? contact % 3 : 0;
@@ -1298,11 +1327,11 @@ void show_call_state(uint8_t code, uint8_t contact) {
   }
   if (code == 17) {
     snprintf(title, sizeof(title), "Calling %s", who);
-    if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "Ringing...");
+    call_set_status("Ringing...", true);
     audio::ringStart();
   } else {
-    snprintf(title, sizeof(title), "%s replied", who);
-    if (lblCallStatus != nullptr) lv_label_set_text(lblCallStatus, "");
+    snprintf(title, sizeof(title), "Family answered");
+    call_set_status("Connected", false);
     audio::ringStop();
     if (contact >= 1 && contact <= 3) audio::playRecording(contact - 1);
   }
@@ -1357,16 +1386,42 @@ void build_call_pick_screen() {
 }
 
 // Call: the caregiver phone receives a family request for the picked person.
+// Call screen, phone-style: a big green phone that pulses while ringing,
+// who and how, and one red "End call". Hold anywhere 3 s = SOS (no bar).
 void build_call_screen() {
-  scrCall = new_screen(CREAM);
-  lv_obj_t *icon = add_label(scrCall, LV_SYMBOL_CALL, &lv_font_montserrat_42, PEACH_TEXT);
-  lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 70);
-  lblCallTitle = add_wrapped(scrCall, "Calling family", &lv_font_montserrat_28, INK, 136);
-  lblCallStatus = add_wrapped(scrCall, "Waiting...", &lv_font_montserrat_22, SAGE_TEXT, 186);
-  add_wrapped(scrCall, "No real call - Demo", &lv_font_montserrat_18, MUTED, 232);
-  lv_obj_t *callBack = add_back(scrCall);
-  lv_obj_remove_event_cb(callBack, back_cb);
-  lv_obj_add_event_cb(callBack, call_back_cb, LV_EVENT_CLICKED, nullptr);
+  scrCall = new_screen(0x101d17);
+  lv_obj_clear_flag(scrCall, LV_OBJ_FLAG_SCROLLABLE);
+
+  callPulse = lv_obj_create(scrCall);
+  lv_obj_set_style_radius(callPulse, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(callPulse, lv_color_hex(0x5fae63), 0);
+  lv_obj_set_style_bg_opa(callPulse, LV_OPA_30, 0);
+  lv_obj_set_style_border_width(callPulse, 0, 0);
+  lv_obj_clear_flag(callPulse, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(callPulse, LV_OBJ_FLAG_SCROLLABLE);
+  call_pulse_size(callPulse, 136);
+  lv_obj_add_flag(callPulse, LV_OBJ_FLAG_HIDDEN);
+
+  lv_obj_t *disc = lv_obj_create(scrCall);
+  lv_obj_set_size(disc, 132, 132);
+  lv_obj_align(disc, LV_ALIGN_TOP_MID, 0, 94);
+  lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_color(disc, lv_color_hex(0x5fae63), 0);
+  lv_obj_set_style_border_width(disc, 0, 0);
+  lv_obj_clear_flag(disc, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_clear_flag(disc, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_t *icon = add_label(disc, LV_SYMBOL_CALL, &lv_font_montserrat_48, 0x0f231b);
+  lv_obj_center(icon);
+
+  lblCallTitle = add_wrapped(scrCall, "Calling family", &lv_font_montserrat_30, INK, 262);
+  lblCallStatus = add_wrapped(scrCall, "Ringing...", &lv_font_montserrat_20, MUTED, 306);
+
+  lv_obj_t *end = add_button(scrCall, 85, 376, 240, 76, 0xd05a5a, 38);
+  lv_obj_t *endText = add_label(end, "End call", &lv_font_montserrat_26, 0xfffefa);
+  lv_obj_center(endText);
+  lv_obj_add_event_cb(end, call_back_cb, LV_EVENT_CLICKED, nullptr);
+  lv_obj_add_event_cb(end, simple_hold_cb, LV_EVENT_ALL, nullptr);
+  lv_obj_add_event_cb(scrCall, simple_hold_cb, LV_EVENT_ALL, nullptr);
 }
 
 // Talk: Sprout's reply on top, four big topics, Back.
@@ -1610,7 +1665,7 @@ bool init() {
   // SOS is always one hold away: every screen gets the SOS bar at the
   // bottom (home and the guide screen already have their own).
   static SosParts sosBars[20];
-  lv_obj_t *withSos[] = {scrGamePick, scrCallPick, scrCall,     scrCallMissed, scrTalk,
+  lv_obj_t *withSos[] = {scrGamePick, scrCallPick, scrTalk,
                          scrMemories, scrSettings, scrCheckQ,     scrCheckH,
                          scrMissed,   scrTakenOff, scrThanks,     scrMirror,
                          scrZone,     scrCalm,     scrOffline,    scrMessage,
