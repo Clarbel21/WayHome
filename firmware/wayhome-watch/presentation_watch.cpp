@@ -32,6 +32,18 @@ lv_obj_t *callCard=nullptr,*callIcon=nullptr,*callIconLabel=nullptr,*callName=nu
 uint8_t shownCall=0;uint32_t callAt=0,callSecond=0xffffffffU;
 lv_image_dsc_t descriptor={};
 int lastVisual=-1,lastVariant=-1,lastMouth=-1,lastBlink=-1;
+// Idle breathing, like the website's Momo (5.8 s cycle): the face rises and
+// settles by a few pixels. Whole pixels only, so the screen redraws just a
+// few times per breath instead of every frame (a scaled image would lag).
+bool breathing=false;
+void breathY(void *obj,int32_t v){lv_obj_set_y((lv_obj_t*)obj,v);}
+void breathe(bool on){
+ if(!image||on==breathing)return;breathing=on;lv_anim_delete(image,breathY);
+ if(!on){lv_obj_set_y(image,0);return;}
+ lv_anim_t a;lv_anim_init(&a);lv_anim_set_var(&a,image);lv_anim_set_exec_cb(&a,breathY);
+ lv_anim_set_values(&a,4,0);lv_anim_set_duration(&a,2900);lv_anim_set_reverse_duration(&a,2900);
+ lv_anim_set_repeat_count(&a,LV_ANIM_REPEAT_INFINITE);lv_anim_set_path_cb(&a,lv_anim_path_ease_in_out);lv_anim_start(&a);
+}
 uint32_t crcStep(uint32_t c,const uint8_t *b,size_t n){for(size_t j=0;j<n;j++){c^=b[j];for(unsigned i=0;i<8;i++)c=(c>>1)^(0xedb88320U&-(c&1));}return c;}
 void assetPath(char *path,size_t size,const char *name){snprintf(path,size,"/wayhome/presentation/%s",name);}
 bool load(unsigned index,uint8_t *dest){
@@ -198,6 +210,7 @@ bool tick(){
  if(pressing&&!holdSent&&millis()-pressAt>=3000){sos();draw();}
  if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
  tickCall();
+ breathe(!peek&&!lost&&!status&&current.visual==0&&!(current.flags&URGENT));
  {const uint8_t v=current.visual;const bool route=!peek&&!lost&&!status&&!localSosPending&&!(current.flags&URGENT)&&current.call==CALL_NONE&&v>=1&&v<=3;
   arrowpop::show(arrow,route?(v==1?arrowpop::UP:arrowpop::LEFT):arrowpop::HIDE);}
  if(peek)return false; // the everyday screens run until the next cue
