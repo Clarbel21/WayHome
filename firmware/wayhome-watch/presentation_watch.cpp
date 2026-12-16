@@ -5,6 +5,7 @@
 #include "watch_audio.h"
 #include "ble_service.h"
 #include "watch_ui.h"
+#include "arrow_pop.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <SD.h>
@@ -25,7 +26,7 @@ uint32_t lastFrameAt=0,pressAt=0,localSosRevision=0;bool pressing=false,holdSent
 bool peek=false,gestured=false;
 uint16_t sequence=0;uint8_t status=1,retiredIndex=0,spokenClip=0,spokenToken=0;uint32_t retired[8]={};
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
-lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr;
+lv_obj_t *screen=nullptr,*image=nullptr,*notice=nullptr,*edge=nullptr,*arrow=nullptr;
 // Staged call card at the top of the screen; Momo (or the location photo) stays visible below.
 lv_obj_t *callCard=nullptr,*callIcon=nullptr,*callIconLabel=nullptr,*callName=nullptr,*callStatus=nullptr;
 uint8_t shownCall=0;uint32_t callAt=0,callSecond=0xffffffffU;
@@ -91,6 +92,8 @@ void build(){
  callIconLabel=lv_label_create(callIcon);lv_obj_set_style_text_font(callIconLabel,&lv_font_montserrat_28,0);lv_obj_set_style_text_color(callIconLabel,lv_color_white(),0);lv_obj_center(callIconLabel);
  callName=lv_label_create(callCard);lv_obj_set_width(callName,270);lv_obj_set_pos(callName,76,0);lv_label_set_long_mode(callName,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_font(callName,&lv_font_montserrat_24,0);lv_obj_set_style_text_color(callName,lv_color_hex(0xeef2e2),0);
  callStatus=lv_label_create(callCard);lv_obj_set_width(callStatus,270);lv_obj_align_to(callStatus,callName,LV_ALIGN_OUT_BOTTOM_LEFT,0,4);lv_obj_set_style_text_font(callStatus,&lv_font_montserrat_18,0);lv_obj_set_style_text_color(callStatus,lv_color_hex(0xc4d1b8),0);
+ // Route photos (1 garden, 2 bakery, 3 blue gate) get the popping arrow.
+ arrow=arrowpop::create(screen,205,251,150);
  notice=lv_label_create(screen);lv_obj_set_width(notice,350);lv_obj_align(notice,LV_ALIGN_CENTER,0,120);lv_obj_set_style_text_align(notice,LV_TEXT_ALIGN_CENTER,0);lv_obj_set_style_text_color(notice,lv_color_hex(0xf2e5d3),0);lv_label_set_text(notice,"");
  lv_obj_add_event_cb(screen,touch,LV_EVENT_ALL,nullptr);
 }
@@ -139,6 +142,19 @@ void attach(NimBLEService *service){
 }
 bool active(){return enabled;}
 void endPeek(){peek=false;}
+bool peeking(){return enabled&&peek;}
+const void *momoPicture(){
+ // Calm Momo face from the SD presentation pack (already in PSRAM), for the
+ // everyday Talk screen. Mouth closed, eyes open; nullptr if the SD is missing.
+ static lv_image_dsc_t face={};const int base=find(0,0,0);
+ if(!mediaReady||base<0||!cache[base])return nullptr;
+ static uint8_t *still=nullptr;
+ if(!still){still=(uint8_t*)heap_caps_malloc(410U*502U*2U,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);if(!still)return nullptr;
+  memcpy(still,cache[base],410U*502U*2U);
+  const int mouth=find(1,0,0),eyes=find(2,0,0);uint8_t *saved=pixels;pixels=still;patch(mouth);patch(eyes);pixels=saved;}
+ face.header={LV_IMAGE_HEADER_MAGIC,LV_COLOR_FORMAT_RGB565,0,410,502,820,0};face.data_size=410U*502U*2U;face.data=still;
+ return &face;
+}
 void disconnected(){lost=true;pressing=false;waiting=true;}
 void advanceButton(){if(!enabled||!watch.bleConnected||lost||waiting||status||current.flags&(PAUSED|BLOCKED))return;waiting=true;sequence++;send(130);}
 bool tick(){
@@ -176,6 +192,8 @@ bool tick(){
  if(pressing&&!holdSent&&millis()-pressAt>=3000){sos();draw();}
  if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
  tickCall();
+ {const uint8_t v=current.visual;const bool route=!peek&&!lost&&!status&&!localSosPending&&!(current.flags&URGENT)&&current.call==CALL_NONE&&v>=1&&v<=3;
+  arrowpop::show(arrow,route?(v==1?arrowpop::UP:arrowpop::LEFT):arrowpop::HIDE);}
  if(peek)return false; // the everyday screens run until the next cue
  if(screen){if(lv_screen_active()!=screen)lv_screen_load(screen);lv_label_set_text(notice,lost?"Reconnect the website":status?"Check the watch SD card":"");if(lost||localSosPending)lv_obj_remove_flag(edge,LV_OBJ_FLAG_HIDDEN);else lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);}
  return true;

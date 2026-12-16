@@ -21,6 +21,14 @@ import {
 /** The blue gate is shown with the existing home photo (blue gate, red roof). */
 export const BLUE_GATE_PHOTO = "story-home";
 
+/** The arrow that pops in the middle of each route photo (1 of 3 .. 3 of 3). */
+export type TurnArrow = "straight" | "left" | "right";
+export const PHOTO_TURN: Record<string, TurnArrow> = {
+  "story-garden": "straight",
+  "story-bakery": "left",
+  [BLUE_GATE_PHOTO]: "left",
+};
+
 export type ScriptCueId =
   | "walk"
   | "notice"

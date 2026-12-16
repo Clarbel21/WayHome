@@ -121,3 +121,17 @@ home screen (Home, Call, Talk, Game, SOS). Swipe left on that home screen, or
 let the next presentation cue arrive (Next, a call, the police step, an SOS),
 to return to Momo. Those screens don't change the presentation story. The
 everyday screens use the same dark forest palette as Momo.
+
+## Route arrow and minimal screens
+
+On the garden, bakery and blue gate photos a big arrow pops up in the middle
+once a second and glides toward the turn (garden: straight, bakery and blue
+gate: left), the same as the website's bracelet (`arrow_pop.cpp`).
+
+The everyday screens are minimal, with no buttons:
+
+- **Guide Home**: the landmark photo and the popping arrow only. Tap anywhere
+  or press the side button = "I see it". Swipe right = "I know my way" (back
+  home). Hold anywhere for 3 s = SOS.
+- **Talk**: Momo fills the screen (from the SD presentation pack), with her
+  words on a dark band. Tap or press the side button = yes. Swipe right = bye.

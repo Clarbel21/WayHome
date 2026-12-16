@@ -8,9 +8,9 @@ import {
 import { useStore } from "../store";
 import { useMediaURL } from "../memory/media";
 import { SoftSprout } from "../components/SoftSprout";
-import { Phone, Siren } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Phone, Siren } from "lucide-react";
 import { useCallTimer } from "./CallCard";
-import { BLUE_GATE_PHOTO } from "./scriptStory";
+import { BLUE_GATE_PHOTO, PHOTO_TURN } from "./scriptStory";
 
 /** The staged call, shown at the top of the watch while Momo stays visible. */
 function WatchCall() {
@@ -107,6 +107,27 @@ function LandmarkImage() {
       onError={() => landmarkFailed(epoch)}
       draggable={false}
     />
+  );
+}
+
+/** The big arrow that pops in the middle of a route photo once a second. */
+function DirectionPop() {
+  const v = useVoiceSession();
+  const turn = PHOTO_TURN[currentLandmark()?.id ?? ""];
+  if (!turn || !v.photoReady) return null;
+  const Icon =
+    turn === "left" ? ArrowLeft : turn === "right" ? ArrowRight : ArrowUp;
+  return (
+    <div
+      className="voice-watch-arrow"
+      data-turn={turn}
+      data-testid="watch-direction-arrow"
+      aria-hidden="true"
+    >
+      <span>
+        <Icon strokeWidth={3.2} />
+      </span>
+    </div>
   );
 }
 
@@ -429,7 +450,12 @@ export const VoiceCompanion = forwardRef<VoiceWatchHandle>(
         <div
           className={`voice-watch-photo ${showingLandmarkPhoto(v) ? "is-present" : ""}`}
         >
-          {(v.phase === "landmark" || v.phase === "direction") && <LandmarkImage />}
+          {(v.phase === "landmark" || v.phase === "direction") && (
+            <>
+              <LandmarkImage />
+              <DirectionPop />
+            </>
+          )}
         </div>
         <WatchCall />
         {attention && (

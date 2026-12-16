@@ -18,6 +18,9 @@ void showHome();
 void showRoute();
 void showSettings();
 void showSos();
+// Short side-button press outside the presentation: "I see it" on Guide
+// Home, answer Momo on Talk; nothing elsewhere.
+void sideButton();
 
 // Hooks for add-on modules (e.g. disorientation.cpp). Call them only from
 // loop() / a module's tick() — never from a Bluetooth callback or another

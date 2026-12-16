@@ -385,12 +385,17 @@ void loop() {
   static uint32_t lastKeyPoll = 0;
   static bool wasPresenting = false;
   const bool presenting = presentation::active();
-  if (presenting && !wasPresenting) { power.clearIrqStatus(); lastKeyPoll = millis(); }
+  if (presenting != wasPresenting) { power.clearIrqStatus(); lastKeyPoll = millis(); }
   wasPresenting = presenting;
-  if (presenting && millis() - lastKeyPoll >= 50) {
+  if (millis() - lastKeyPoll >= 50) {
     lastKeyPoll = millis();
     power.getIrqStatus();
-    if (power.isPekeyShortPressIrq()) presentation::advanceButton();
+    if (power.isPekeyShortPressIrq()) {
+      // Presenting: next slide. Everyday screens (or a peek): the side
+      // button answers the minimal Guide Home / Talk screens.
+      if (presenting && !presentation::peeking()) presentation::advanceButton();
+      else ui::sideButton();
+    }
     power.clearIrqStatus();
   }
   disorient::tick();  // same thread as LVGL, so it may call ui::

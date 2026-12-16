@@ -81,7 +81,10 @@ test("the website explains the next script cue without route setup", async ({
   ).toBeVisible();
   await next.click();
   await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
+  const arrow = page.getByTestId("watch-direction-arrow");
+  await expect(arrow).toHaveAttribute("data-turn", "straight");
   await next.click();
+  await expect(arrow).toHaveAttribute("data-turn", "left");
   await expect(
     page.getByText("Next shows the blue gate and the direction.", {
       exact: true,
@@ -90,6 +93,7 @@ test("the website explains the next script cue without route setup", async ({
   await next.click();
   await expect(slide(page)).toHaveAttribute("data-slide", "gate");
   await expect(page.locator(".voice-watch-photo")).toHaveClass(/is-present/);
+  await expect(arrow).toHaveAttribute("data-turn", "left");
   await expect(next).toBeEnabled();
 });
 test("Watch and Necklace preserve the same state and actual attachment observations", async ({

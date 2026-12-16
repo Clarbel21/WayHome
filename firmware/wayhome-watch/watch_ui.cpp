@@ -7,6 +7,7 @@
 #include "landmark_images.h"
 #include "quiz_images.h"
 #include "emoji_images.h"
+#include "arrow_pop.h"
 #include <HWCDC.h>
 
 extern HWCDC USBSerial;  // defined in wayhome-watch.ino
@@ -106,6 +107,7 @@ lv_obj_t *lblLandmarkName = nullptr;
 lv_obj_t *lblTurn = nullptr;
 lv_obj_t *lineArrowShaft = nullptr;
 lv_obj_t *lineArrowHead = nullptr;
+lv_obj_t *routeArrow = nullptr;  // the popping arrow (minimal Guide Home)
 lv_obj_t *lblRouteClock = nullptr;
 lv_obj_t *dotRouteBle = nullptr;
 
@@ -231,6 +233,9 @@ void refresh_landmark_widgets() {
                                : turn == 2 ? "Turn right"
                                            : "Go straight");
   }
+  arrowpop::show(routeArrow, turn == 1   ? arrowpop::LEFT
+                             : turn == 2 ? arrowpop::RIGHT
+                                         : arrowpop::UP);
   if (lineArrowShaft != nullptr && lineArrowHead != nullptr) {
     lv_line_set_points(lineArrowShaft,
                        turn == 1 ? ARROW_LEFT_SHAFT
@@ -459,6 +464,10 @@ lv_obj_t *lblTalkNo = nullptr;
 lv_obj_t *btnTalkYes = nullptr;
 lv_obj_t *btnTalkNo = nullptr;
 lv_obj_t *lblTalkListen = nullptr;
+lv_obj_t *lblTalkHint = nullptr;
+lv_obj_t *imgTalkMomo = nullptr;
+lv_obj_t *talkAvatar = nullptr;
+bool talkAsked = false;  // Momo's opening question is waiting for a tap
 
 void talk_arm_timer() {
   if (talkTimer != nullptr) lv_timer_delete(talkTimer);
@@ -487,6 +496,10 @@ void talk_show_answers(bool show) {
       if (show) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
       else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
     }
+  if (lblTalkHint != nullptr) {
+    if (show) lv_obj_clear_flag(lblTalkHint, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(lblTalkHint, LV_OBJ_FLAG_HIDDEN);
+  }
   if (lblTalkListen != nullptr) {
     if (show) lv_obj_add_flag(lblTalkListen, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_clear_flag(lblTalkListen, LV_OBJ_FLAG_HIDDEN);
@@ -504,16 +517,29 @@ void talk_start() {
                                               : "Let's chat");
   if (lblTalkNo != nullptr)
     lv_label_set_text(lblTalkNo, talkOutside ? "Just chat" : "Not now");
+  // Momo fills the screen when the SD presentation pack is there.
+  const void *momo = presentation::momoPicture();
+  if (imgTalkMomo != nullptr && momo != nullptr) {
+    lv_image_set_src(imgTalkMomo, momo);
+    lv_obj_clear_flag(imgTalkMomo, LV_OBJ_FLAG_HIDDEN);
+    if (talkAvatar != nullptr) lv_obj_add_flag(talkAvatar, LV_OBJ_FLAG_HIDDEN);
+  }
+  talkAsked = true;
   talk_show_answers(true);
   talk_arm_timer();
   audio::say(talkOutside ? "talk-ask-guide" : "talk-ask-chat");
   load_screen(scrTalk);
 }
 
+void talk_answer(bool yes);
 // Yes (side 0) / No (side 1) to the opening question.
 void talk_answer_cb(lv_event_t *e) {
-  bool yes = (int)(intptr_t)lv_event_get_user_data(e) == 0;
+  talk_answer((int)(intptr_t)lv_event_get_user_data(e) == 0);
+}
+
+void talk_answer(bool yes) {
   talkNudged = false;
+  talkAsked = false;
   USBSerial.printf("[UI] talk answer: %s\n", yes ? "yes" : "no");
   if (talkOutside && yes) {
     audio::say("go-home");
@@ -534,6 +560,19 @@ void talk_answer_cb(lv_event_t *e) {
   talk_arm_timer();
 }
 
+// Minimal Talk: tap anywhere (or the side button) answers Momo's question
+// with yes; while chatting a tap keeps Momo listening. Swipe right = bye.
+void talk_tap_cb(lv_event_t *e) {
+  LV_UNUSED(e);
+  if (talkAsked) talk_answer(true);
+  else talk_arm_timer();
+}
+void talk_back_cb(lv_event_t *e) {
+  LV_UNUSED(e);
+  talkAsked = false;
+  audio::say("talk-bye");
+  load_screen(scrHome);
+}
 // Game (G1 places, G2 faces): a picture, a question, two big names, then a
 // kind line. Same cards and words as the web watch (src/game/*.ts); never
 // says "wrong".
@@ -713,8 +752,58 @@ void sos_btn_event_cb(lv_event_t *e) {
   }
 }
 
+// Minimal screens (Guide Home, Talk): no buttons. Tap anywhere = the main
+// answer, swipe right = back, hold anywhere for 3 s = SOS.
+struct SimpleInput {
+  lv_event_cb_t tap;
+  lv_event_cb_t swipeRight;
+};
+lv_obj_t *simpleScreen = nullptr;
+uint32_t simplePressAt = 0;
+bool simplePressing = false, simpleGestured = false;
+
+void simple_input_cb(lv_event_t *e) {
+  const SimpleInput *in = static_cast<const SimpleInput *>(lv_event_get_user_data(e));
+  switch (lv_event_get_code(e)) {
+    case LV_EVENT_PRESSED:
+      simplePressing = true;
+      simpleGestured = false;
+      simplePressAt = lv_tick_get();
+      simpleScreen = lv_event_get_current_target_obj(e);
+      break;
+    case LV_EVENT_GESTURE:
+      if (lv_indev_get_gesture_dir(lv_indev_active()) == LV_DIR_RIGHT) {
+        simpleGestured = true;
+        simplePressing = false;
+        if (in->swipeRight) in->swipeRight(e);
+      }
+      break;
+    case LV_EVENT_PRESS_LOST:
+      simplePressing = false;
+      break;
+    case LV_EVENT_RELEASED: {
+      const bool tap = simplePressing && !simpleGestured &&
+                       lv_tick_elaps(simplePressAt) < SOS_HOLD_MS;
+      simplePressing = false;
+      if (tap && in->tap) in->tap(e);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+void add_simple_input(lv_obj_t *scr, const SimpleInput *in) {
+  lv_obj_add_event_cb(scr, simple_input_cb, LV_EVENT_ALL, (void *)in);
+}
+
 void sos_hold_timer_cb(lv_timer_t *timer) {
   LV_UNUSED(timer);
+  if (simplePressing && lv_screen_active() == simpleScreen &&
+      lv_tick_elaps(simplePressAt) >= SOS_HOLD_MS) {
+    simplePressing = false;
+    trigger_sos();
+  }
   if (!sosHolding) return;
   if (lv_obj_get_parent(sosBtn) != lv_screen_active()) {
     sosHolding = false;
@@ -844,85 +933,29 @@ void build_home_screen() {
   sosHoldBar = sosHome.bar;
 }
 
+// Minimal Guide Home: only the landmark photo and a big arrow that pops up
+// every second toward the turn. Tap anywhere (or press the side button) =
+// "I see it"; swipe right = "I know my way" (back home); hold 3 s = SOS.
+const SimpleInput ROUTE_INPUT = {see_it_cb, know_way_cb};
+
 void build_route_screen() {
-  // Same order as the web watch guide screen, fitted to 410x502 with the
-  // edges kept clear of the rounded corners.
   scrRoute = new_screen(CREAM);
   lv_obj_clear_flag(scrRoute, LV_OBJ_FLAG_SCROLLABLE);
 
-  lblRouteClock = add_label(scrRoute, "--:--", &lv_font_montserrat_16, INK);
-  lv_obj_align(lblRouteClock, LV_ALIGN_TOP_LEFT, 67, 14);
-  dotRouteBle = lv_obj_create(scrRoute);
-  lv_obj_set_size(dotRouteBle, 11, 11);
-  lv_obj_align(dotRouteBle, LV_ALIGN_TOP_RIGHT, -70, 18);
-  lv_obj_set_style_radius(dotRouteBle, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_bg_color(dotRouteBle, lv_color_hex(0x9aa89b), 0);
-  lv_obj_set_style_border_width(dotRouteBle, 0, 0);
-
-  // Turn banner: dark green, arrow + "Turn left".
-  lv_obj_t *banner = lv_obj_create(scrRoute);
-  lv_obj_set_pos(banner, 30, 40);
-  lv_obj_set_size(banner, 350, 62);
-  lv_obj_set_style_bg_color(banner, lv_color_hex(FOREST), 0);
-  lv_obj_set_style_radius(banner, 18, 0);
-  lv_obj_set_style_border_width(banner, 0, 0);
-  lv_obj_set_style_pad_all(banner, 0, 0);
-  lv_obj_clear_flag(banner, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_clear_flag(banner, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_t *lines[2];
-  for (int i = 0; i < 2; i++) {
-    lines[i] = lv_line_create(banner);
-    lv_obj_set_pos(lines[i], 20, 11);
-    lv_obj_set_style_line_width(lines[i], 5, 0);
-    lv_obj_set_style_line_color(lines[i], lv_color_hex(SURFACE), 0);
-    lv_obj_set_style_line_rounded(lines[i], true, 0);
-  }
-  lineArrowShaft = lines[0];
-  lineArrowHead = lines[1];
-  lv_line_set_points(lineArrowShaft, ARROW_UP_SHAFT, 3);
-  lv_line_set_points(lineArrowHead, ARROW_UP_HEAD, 3);
-  lblTurn = add_label(banner, "Go straight", &lv_font_montserrat_28, SURFACE);
-  lv_obj_align(lblTurn, LV_ALIGN_LEFT_MID, 76, 0);
-
-  // Landmark photo: centre crop of the 360x200 picture, like the web's
-  // wide photo. Square corners: rounded clipping is slow on this board.
+  // Full 360x200 photo, unscaled (scaling is slow on this board).
   imgLandmark = lv_image_create(scrRoute);
-  lv_obj_set_pos(imgLandmark, 30, 110);
-  lv_obj_set_size(imgLandmark, 350, 116);
-  lv_image_set_inner_align(imgLandmark, LV_IMAGE_ALIGN_CENTER);
+  lv_obj_set_pos(imgLandmark, 25, 60);
+  lv_obj_set_size(imgLandmark, 360, 200);
+  lv_obj_clear_flag(imgLandmark, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_clear_flag(imgLandmark, LV_OBJ_FLAG_SCROLLABLE);
 
-  lblLandmarkName = add_label(scrRoute, "Community garden",
-                              &lv_font_montserrat_22, INK);
-  lv_obj_set_width(lblLandmarkName, 350);
-  lv_obj_set_style_text_align(lblLandmarkName, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(lblLandmarkName, LV_ALIGN_TOP_MID, 0, 230);
+  routeArrow = arrowpop::create(scrRoute, 205, 372, 140);
 
-  lv_obj_t *see = add_button(scrRoute, 30, 260, 350, 62, FOREST, 18);
-  lv_obj_t *seeText = add_label(see, LV_SYMBOL_OK "  I see it",
-                                &lv_font_montserrat_26, SURFACE);
-  lv_obj_center(seeText);
-  lv_obj_add_event_cb(see, see_it_cb, LV_EVENT_CLICKED, nullptr);
+  lv_obj_t *hint = add_label(scrRoute, "Tap when you see it",
+                             &lv_font_montserrat_16, MUTED);
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -22);
 
-  // "Not yet": the web pauses directions and offers "I see it now".
-  lv_obj_t *notYet = add_button(scrRoute, 30, 330, 171, 54, PALE, 16);
-  lv_obj_t *notYetText = add_label(notYet, "Not yet", &lv_font_montserrat_22, FOREST);
-  lv_obj_center(notYetText);
-  lv_obj_add_event_cb(notYet, not_yet_cb, LV_EVENT_CLICKED, nullptr);
-
-  lv_obj_t *call = add_button(scrRoute, 209, 330, 171, 54, PALE, 16);
-  lv_obj_t *callText = add_label(call, LV_SYMBOL_CALL "  Call", &lv_font_montserrat_22, FOREST);
-  lv_obj_center(callText);
-  lv_obj_add_event_cb(call, route_call_cb, LV_EVENT_CLICKED, nullptr);
-
-  lv_obj_t *know = add_button(scrRoute, 30, 392, 350, 46, SURFACE, 16);
-  lv_obj_set_style_border_color(know, lv_color_hex(0x4b6655), 0);
-  lv_obj_set_style_border_width(know, 2, 0);
-  lv_obj_t *knowText = add_label(know, "I know my way", &lv_font_montserrat_20, FOREST);
-  lv_obj_center(knowText);
-  lv_obj_add_event_cb(know, know_way_cb, LV_EVENT_CLICKED, nullptr);
-
-  make_sos(scrRoute, 42, 446, 326, 46, &sosRoute, true);
+  add_simple_input(scrRoute, &ROUTE_INPUT);
 }
 
 // "Not yet" screen (mirror code 7): calm line, "I see it now", Call family.
@@ -1278,24 +1311,46 @@ void build_call_screen() {
 }
 
 // Talk: Sprout's reply on top, four big topics, Back.
+const SimpleInput TALK_INPUT = {talk_tap_cb, talk_back_cb};
+
 void build_talk_screen() {
   scrTalk = new_screen(CREAM);
   lv_obj_clear_flag(scrTalk, LV_OBJ_FLAG_SCROLLABLE);
-  make_sprout_avatar(scrTalk, 182, 30);
-  lblTalkReply = add_wrapped(scrTalk, "Hi! Want to chat with me?", &lv_font_montserrat_26, INK, 112);
-  btnTalkYes = add_button(scrTalk, 35, 204, 340, 72, FOREST, 18);
-  lblTalkYes = add_label(btnTalkYes, "Let's chat", &lv_font_montserrat_24, SURFACE);
-  lv_obj_center(lblTalkYes);
-  lv_obj_add_event_cb(btnTalkYes, talk_answer_cb, LV_EVENT_CLICKED, (void *)(intptr_t)0);
-  btnTalkNo = add_button(scrTalk, 35, 290, 340, 72, PALE, 18);
-  lblTalkNo = add_label(btnTalkNo, "Not now", &lv_font_montserrat_24, FOREST);
-  lv_obj_center(lblTalkNo);
-  lv_obj_add_event_cb(btnTalkNo, talk_answer_cb, LV_EVENT_CLICKED, (void *)(intptr_t)1);
-  lblTalkListen = add_label(scrTalk, LV_SYMBOL_AUDIO "  Listening...",
-                            &lv_font_montserrat_22, OK_GREEN);
-  lv_obj_align(lblTalkListen, LV_ALIGN_TOP_MID, 0, 230);
+  // Momo's face fills the screen (set in talk_start); without the SD pack a
+  // big sprout disc stands in.
+  imgTalkMomo = lv_image_create(scrTalk);
+  lv_obj_set_pos(imgTalkMomo, 0, 0);
+  lv_obj_clear_flag(imgTalkMomo, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_flag(imgTalkMomo, LV_OBJ_FLAG_HIDDEN);
+  talkAvatar = make_sprout_avatar(scrTalk, 182, 120);
+  lv_obj_set_style_transform_scale(talkAvatar, 256 * 3, 0);
+  lv_obj_set_style_transform_pivot_x(talkAvatar, 23, 0);
+  lv_obj_set_style_transform_pivot_y(talkAvatar, 23, 0);
+  lv_obj_clear_flag(talkAvatar, LV_OBJ_FLAG_CLICKABLE);
+
+  // Momo's words on a dark band at the bottom, with one quiet hint.
+  lv_obj_t *band = lv_obj_create(scrTalk);
+  lv_obj_set_pos(band, 0, 396);
+  lv_obj_set_size(band, 410, 106);
+  lv_obj_set_style_bg_color(band, lv_color_hex(0x0f231b), 0);
+  lv_obj_set_style_bg_opa(band, LV_OPA_80, 0);
+  lv_obj_set_style_border_width(band, 0, 0);
+  lv_obj_set_style_radius(band, 0, 0);
+  lv_obj_set_style_pad_all(band, 0, 0);
+  lv_obj_clear_flag(band, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(band, LV_OBJ_FLAG_CLICKABLE);
+  lblTalkReply = add_label(band, "Hi! Want to chat with me?", &lv_font_montserrat_24, INK);
+  lv_obj_set_width(lblTalkReply, 330);
+  lv_label_set_long_mode(lblTalkReply, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(lblTalkReply, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(lblTalkReply, LV_ALIGN_TOP_MID, 0, 12);
+  lblTalkHint = add_label(band, "Tap to say yes", &lv_font_montserrat_16, MUTED);
+  lv_obj_align(lblTalkHint, LV_ALIGN_BOTTOM_MID, 0, -20);
+  lblTalkListen = add_label(band, LV_SYMBOL_AUDIO "  Listening...",
+                            &lv_font_montserrat_18, OK_GREEN);
+  lv_obj_align(lblTalkListen, LV_ALIGN_BOTTOM_MID, 0, -20);
   lv_obj_add_flag(lblTalkListen, LV_OBJ_FLAG_HIDDEN);
-  add_back(scrTalk);
+  add_simple_input(scrTalk, &TALK_INPUT);
 }
 
 // Game (G1): photo, "Which place is this?", two big names, then Next.
@@ -1706,6 +1761,12 @@ void sync() {
 }
 
 void showHome() { load_screen(scrHome); }
+
+void sideButton() {
+  lv_obj_t *now = lv_screen_active();
+  if (now == scrRoute) see_it_cb(nullptr);
+  else if (now == scrTalk) talk_tap_cb(nullptr);
+}
 
 void showRoute() {
   refresh_landmark_widgets();
