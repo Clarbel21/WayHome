@@ -17,7 +17,7 @@ void sync();
 void showHome();
 // Slide to the 4 buttons like phone pages (fromRight: they enter from the right).
 void slideHome(bool fromRight);
-// Swipe right on Momo: slide in the ID tag (a swipe left goes back to Momo).
+// Swipe left on Momo: slide in the ID tag from the left (swipe right = back).
 void slideIdTag();
 void showRoute();
 void showSettings();
