@@ -219,7 +219,7 @@ lv_obj_t *btnAttachment[3] = {nullptr, nullptr, nullptr};
 
 // SOS hold tracking (matches the web's 3-second hold)
 constexpr uint32_t SOS_HOLD_MS = 3000;
-constexpr uint32_t SLIDE_MS = 280;  // page slide between Momo and the 4 buttons
+constexpr uint32_t SLIDE_MS = 200;  // page slide between Momo and the 4 buttons
 uint32_t sosPressStart = 0;
 bool sosHolding = false;
 

@@ -256,6 +256,19 @@ void my_disp_flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
   lv_disp_flush_ready(disp);
 }
 
+// Swipe rescue: LVGL only sees a swipe if it samples the finger several
+// times while it moves. A quick flick, or a moment when the screen is busy
+// redrawing, can leave it with one or two samples, so the swipe was missed
+// (and on Momo it even counted as a tap = Next). We remember where the finger
+// went down; if it is lifted after a clear sideways move, we report one extra
+// "still pressed" point further along that direction before the release, so
+// LVGL always recognises the swipe. (Up/down is left alone: lists scroll.)
+constexpr int32_t SWIPE_MIN_TRAVEL = 45;   // px of finger travel that counts as a swipe
+constexpr uint32_t SWIPE_MAX_MS = 1200;    // longer presses are holds, not swipes
+bool touchDown = false;
+int32_t touchStartX = 0, touchStartY = 0, touchLastX = 0, touchLastY = 0;
+uint32_t touchStartMs = 0;
+
 void my_touchpad_read(lv_indev_t *indev, lv_indev_data_t *data) {
   // Registers 0x02..0x06: finger count, X high/low, Y high/low.
   uint8_t r[5];
@@ -267,17 +280,34 @@ void my_touchpad_read(lv_indev_t *indev, lv_indev_data_t *data) {
     y = ((r[3] & 0x0F) << 8) | r[4];
   }
   if (fingers > 0 && fingers <= 2) {
+    if (!touchDown) {
+      touchDown = true;
+      touchStartX = x;
+      touchStartY = y;
+      touchStartMs = millis();
+    }
+    touchLastX = x;
+    touchLastY = y;
     data->state = LV_INDEV_STATE_PR;
     data->point.x = x;
     data->point.y = y;
-    static uint32_t lastLogMs = 0;
-    if (millis() - lastLogMs > 250) {
-      lastLogMs = millis();
-      USBSerial.printf("[TOUCH] press at x=%ld y=%ld\n", (long)x, (long)y);
-    }
-  } else {
-    data->state = LV_INDEV_STATE_REL;
+    return;
   }
+  if (touchDown) {
+    touchDown = false;
+    const int32_t dx = touchLastX - touchStartX, dy = touchLastY - touchStartY;
+    const int32_t ax = LV_ABS(dx), ay = LV_ABS(dy);
+    const bool sideways = ax >= SWIPE_MIN_TRAVEL && ax * 2 > ay * 3;
+    if (sideways && millis() - touchStartMs < SWIPE_MAX_MS) {
+      // One extra pressed sample 80 px further on; the release follows on
+      // the next read (the finger is already up, so fingers stays 0).
+      data->state = LV_INDEV_STATE_PR;
+      data->point.x = LV_CLAMP(0, touchLastX + (dx > 0 ? 80 : -80), (int32_t)screenWidth - 1);
+      data->point.y = touchLastY;
+      return;
+    }
+  }
+  data->state = LV_INDEV_STATE_REL;
 }
 
 void rounder_event_cb(lv_event_t *e) {
@@ -291,6 +321,10 @@ void rounder_event_cb(lv_event_t *e) {
 
 void setup() {
   USBSerial.begin(115200);
+  // Never wait for the laptop to read the log: with the cable plugged in
+  // but no serial monitor open, each print could stall the watch 100 ms
+  // (missed swipes, jerky animation).
+  USBSerial.setTxTimeoutMs(0);
   USBSerial.println("WayHome Sprout watch");
 
   // Display
@@ -378,6 +412,8 @@ void setup() {
   lv_indev_t *indev = lv_indev_create();
   lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(indev, my_touchpad_read);
+  // Sample the finger every 10 ms (default 33 ms) so swipes are seen reliably.
+  lv_timer_set_period(lv_indev_get_read_timer(indev), 10);
   lv_display_add_event_cb(disp, rounder_event_cb, LV_EVENT_INVALIDATE_AREA, NULL);
 
   // WayHome UI
@@ -457,5 +493,5 @@ void loop() {
                      (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
   }
 
-  delay(5);
+  delay(2);
 }

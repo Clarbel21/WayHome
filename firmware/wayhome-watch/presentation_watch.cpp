@@ -197,7 +197,7 @@ void attach(NimBLEService *service){
 bool active(){return enabled;}
 void endPeek(bool fromRight){
  peek=false;
- if(screen)lv_screen_load_anim(screen,fromRight?LV_SCR_LOAD_ANIM_MOVE_LEFT:LV_SCR_LOAD_ANIM_MOVE_RIGHT,280,0,false);
+ if(screen)lv_screen_load_anim(screen,fromRight?LV_SCR_LOAD_ANIM_MOVE_LEFT:LV_SCR_LOAD_ANIM_MOVE_RIGHT,200,0,false);
 }
 bool peeking(){return enabled&&peek;}
 const void *actPicture(int i){return actsReady&&i>=0&&i<ACT_COUNT?&actDesc[i]:nullptr;}
