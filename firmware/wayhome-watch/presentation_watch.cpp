@@ -24,8 +24,8 @@ portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 Frame incoming,current;bool pending=false;
 bool enabled=false,mediaReady=false,lost=false,localSosPending=false,waiting=false;
 uint32_t lastFrameAt=0,pressAt=0,localSosRevision=0;bool pressing=false,holdSent=false;
-// Momo stays in the middle: swipe right = heartbeat screen, swipe left = ID
-// tag; the opposite swipe, any new cue, or an SOS brings Momo back.
+// Momo stays in the middle (ID tag left, heartbeat right; pages follow the
+// finger); the opposite swipe, any new cue, or an SOS brings Momo back.
 bool peek=false,gestured=false;
 uint16_t sequence=0;uint8_t status=1,retiredIndex=0,spokenClip=0,spokenToken=0;uint32_t retired[8]={};
 uint8_t *pixels=nullptr,*cache[PRESENTATION_ASSET_COUNT]={};
@@ -107,9 +107,10 @@ void touch(lv_event_t *event){
    gestured=true;pressing=false;lv_indev_wait_release(lv_indev_active());
    if((dir==LV_DIR_LEFT||dir==LV_DIR_RIGHT)&&enabled&&!lost&&!localSosPending&&!watch.sosActive){
     peek=true;watch.remoteScreen=0;
-    // Pages: ID tag | Momo | heartbeat. Swipe right = heartbeat (comes in
-    // from the right), swipe left = ID tag (comes in from the left).
-    if(dir==LV_DIR_RIGHT)ui::slideHome(true);else ui::slideIdTag();
+    // Pages: ID tag | Momo | heartbeat, and the screen moves with the finger
+    // like phone pages: finger to the right pulls in the ID tag from the
+    // left; finger to the left pulls in the heartbeat from the right.
+    if(dir==LV_DIR_RIGHT)ui::slideIdTag();else ui::slideHome(true);
    }
    break;
   }

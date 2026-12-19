@@ -1,4 +1,4 @@
-# WayHome ID tag - shown when you swipe left on Momo.
+# WayHome ID tag - shown when you swipe right on Momo.
 # Edit in Notepad, save, and copy this file to the SD card as \wayhome\id-tag.txt
 # Latin letters only. Up to 3 contact lines: who | phone number
 

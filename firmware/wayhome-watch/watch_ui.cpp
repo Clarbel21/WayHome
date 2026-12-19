@@ -1076,20 +1076,20 @@ void build_home_screen() {
         if (dir != LV_DIR_LEFT && dir != LV_DIR_RIGHT) return;
         simplePressing = false;
         lv_indev_wait_release(lv_indev_active());
-        // Heartbeat is the right-hand page: swipe left = back to Momo (it
-        // comes in from the left). Without a presentation there is no Momo,
-        // so swipe left goes straight to the ID tag.
-        if (dir != LV_DIR_LEFT) return;
+        // Heartbeat is the right-hand page: finger to the right = back to
+        // Momo (it comes in from the left, following the finger). Without a
+        // presentation there is no Momo, so it goes straight to the ID tag.
+        if (dir != LV_DIR_RIGHT) return;
         if (presentation::active()) presentation::endPeek(false);
         else show_id_tag(false);
       },
       LV_EVENT_GESTURE, nullptr);
 }
 
-// ID tag (like a pet's collar tag): the page left of Momo (swipe left on Momo).
+// ID tag (like a pet's collar tag): the page left of Momo (finger to the right on Momo).
 // Name, the note (e.g. "Dementia") and family phone numbers, big and plain,
 // so a stranger who finds her can call her family. Values: SD card file
-// /wayhome/id-tag.txt (see id_tag.h). Swipe right = back; hold 3 s = SOS.
+// /wayhome/id-tag.txt (see id_tag.h). Finger to the left = back; hold 3 s = SOS.
 lv_obj_t *scrIdTag = nullptr;
 bool idTagFromMomo = false;
 
@@ -1159,9 +1159,9 @@ void build_id_tag_screen() {
   lv_obj_add_event_cb(
       scrIdTag,
       [](lv_event_t *) {
-        // ID tag is the left-hand page: swipe right = back (Momo, or the
-        // heartbeat screen without a presentation, comes in from the right).
-        if (lv_indev_get_gesture_dir(lv_indev_active()) != LV_DIR_RIGHT) return;
+        // ID tag is the left-hand page: finger to the left = back (Momo, or
+        // the heartbeat screen without a presentation, comes in from the right).
+        if (lv_indev_get_gesture_dir(lv_indev_active()) != LV_DIR_LEFT) return;
         simplePressing = false;
         lv_indev_wait_release(lv_indev_active());
         if (idTagFromMomo && presentation::active()) presentation::endPeek(true);
