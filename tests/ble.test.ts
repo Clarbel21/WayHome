@@ -310,6 +310,7 @@ function installFakeBluetooth() {
   const device = {
     gatt: server,
     addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
   };
   const bluetooth = {
     requestDevice: vi.fn(async () => device),
@@ -352,6 +353,42 @@ test("BleDevice refuses to connect where Web Bluetooth is missing", async () => 
   vi.stubGlobal("navigator", {});
   const ble = new BleDevice();
   await expect(ble.connect()).rejects.toThrow(/Web Bluetooth/);
+});
+
+test("pairing applies initial watch readings after restoring the connection", async () => {
+  useStore.setState({ connected: false });
+  const { chars } = installFakeBluetooth();
+  chars.watchState.writeValue.mockImplementationOnce(async () => {
+    chars.wear.value = view([1]);
+    chars.wear.dispatchEvent(new Event("characteristicvaluechanged"));
+  });
+  const ble = new BleDevice();
+  const seen: string[] = [];
+  ble.subscribe((event) => seen.push(event.type));
+
+  await ble.connect();
+  expect(seen).toEqual(["connection", "wear"]);
+  expect(state().wearObservedAt).not.toBeNull();
+  ble.disconnect();
+});
+
+test("a failed first screen write leaves pairing retryable without stale listeners", async () => {
+  const { chars, server } = installFakeBluetooth();
+  chars.watchState.writeValue.mockRejectedValueOnce(new Error("Initial write failed"));
+  const ble = new BleDevice();
+  const seen: string[] = [];
+  ble.subscribe((event) => seen.push(event.type));
+
+  await expect(ble.connect()).rejects.toThrow("Initial write failed");
+  expect(ble.connected).toBe(false);
+  expect(server.disconnect).toHaveBeenCalledTimes(1);
+  expect(seen).toEqual([]);
+
+  await ble.connect();
+  chars.battery.value = view([64]);
+  chars.battery.dispatchEvent(new Event("characteristicvaluechanged"));
+  expect(seen).toEqual(["connection", "battery"]);
+  ble.disconnect();
 });
 
 test("the simulated adapter still emits through the shared mapping", async () => {

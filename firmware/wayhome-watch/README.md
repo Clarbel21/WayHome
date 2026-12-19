@@ -52,8 +52,9 @@ Device name **`Sprout Watch`**. Service and characteristic UUIDs must match
 
 All payloads fit the default 20-byte ATT payload: 3 header bytes + 17 name bytes.
 Payloads from older web builds that put the names at byte2 are still parsed; they
-simply leave the landmark photo at the first stop. On connect the device re-pushes a
-full snapshot (the web store resets wear observations on reconnect). Wear-motion
+simply leave the landmark photo at the first stop. The device sends its initial
+readings after the browser subscribes and writes its first watch screen. This keeps
+the readings available even when Windows takes longer than usual to pair. Wear-motion
 notifications are rate-limited to one per minute because the web app logs an alert
 for every wear event.
 
@@ -85,7 +86,9 @@ code 8 with the matching web build.
 ## Pairing with the web app
 
 1. Open the WayHome app (GitHub Pages or `npm run dev` — Web Bluetooth needs HTTPS or localhost; Chrome/Edge/Android only, not iOS Safari).
-2. On the demo page (**Wearable configuration**), click **Connect Sprout watch** and pick `Sprout Watch`.
+2. For the watch and caregiver demo, open `/#/together`, click **Connect Sprout watch**
+   and pick `Sprout Watch`. For the full-screen story, follow [Presentation watch](PRESENTATION.md)
+   and install its matching microSD image pack before pairing.
 3. Try it: hold the red SOS bar for 3 s, tap the four home tiles, walk the route steps,
    change the attachment in Settings, or just shake the watch to flip wear motion.
 

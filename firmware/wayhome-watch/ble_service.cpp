@@ -4,6 +4,7 @@
 
 #include <NimBLEDevice.h>
 #include <HWCDC.h>
+#include <atomic>
 
 // Defined in wayhome-watch.ino; the same USB serial the Serial Monitor shows.
 extern HWCDC USBSerial;
@@ -31,20 +32,22 @@ NimBLECharacteristic *chrCompanion = nullptr;
 NimBLECharacteristic *chrWatchState = nullptr;
 
 // Set from NimBLE host-task callbacks; handled in loopTick().
-volatile bool snapshotPending = false;
+std::atomic<bool> snapshotPending{false};
+bool peerMirrored = false;  // Accessed only from NimBLE callbacks.
 
 uint8_t wearMotionByte() { return (uint8_t)watch.wearMotion; }
 
 class ServerCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer *server, NimBLEConnInfo &connInfo) override {
+    peerMirrored = false;
+    snapshotPending = false;
     watch.bleConnected = true;
     USBSerial.println("[BLE] connected to the WayHome web app");
-    // The web store resets wear observations on reconnect: re-push everything.
-    snapshotPending = true;
   }
 
   void onDisconnect(NimBLEServer *server, NimBLEConnInfo &connInfo, int reason) override {
     watch.bleConnected = false;
+    snapshotPending = false;
     presentation::disconnected();
     USBSerial.printf("[BLE] disconnected (reason %d), advertising again\n", reason);
     NimBLEDevice::startAdvertising();
@@ -148,6 +151,12 @@ class WatchStateCallbacks : public NimBLECharacteristicCallbacks {
         watch.wearerNameDirty = true;
       }
       watch.watchStatePending = true;
+      // The browser writes its first mirror after subscribing to telemetry.
+      // Send the initial readings from loopTick, once per connection.
+      if (!peerMirrored) {
+        peerMirrored = true;
+        requestSnapshot();
+      }
     }
   }
 };
@@ -267,21 +276,11 @@ void publishCheckIn(uint8_t code, uint8_t arg) {
 void requestSnapshot() { snapshotPending = true; }
 
 void loopTick() {
-  // Deferred snapshot push: notifying from onConnect() can race with the
-  // client still enabling notifications, so wait for the loop to settle.
-  static uint32_t snapshotRequestedAt = 0;
-  if (snapshotPending) {
-    if (snapshotRequestedAt == 0) {
-      snapshotRequestedAt = millis();
-    } else if (millis() - snapshotRequestedAt > 300) {
-      snapshotPending = false;
-      snapshotRequestedAt = 0;
-      publishBattery();
-      publishGps();
-      publishWearMotion();
-      publishAttachment();
-    }
-  }
+  if (!snapshotPending.exchange(false) || !watch.bleConnected) return;
+  publishBattery();
+  publishGps();
+  publishAttachment();
+  publishWearMotion();
 }
 
 }  // namespace ble
