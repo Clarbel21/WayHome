@@ -1,0 +1,8 @@
+# WayHome ID tag - shown when you swipe right on the bracelet.
+# Edit in Notepad, save, and copy this file to the SD card as \wayhome\id-tag.txt
+# Latin letters only. Up to 3 contact lines: who | phone number
+
+name=Mary Tan
+note=Dementia
+contact=Sam (son) | +86 138 0000 0001
+contact=Lily (daughter) | +86 139 0000 0002

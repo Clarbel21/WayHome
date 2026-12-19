@@ -10,6 +10,7 @@
 #include "arrow_pop.h"
 #include "motion.h"
 #include "momo_fx.h"
+#include "id_tag.h"
 #include <HWCDC.h>
 
 extern HWCDC USBSerial;  // defined in wayhome-watch.ino
@@ -1011,6 +1012,8 @@ void heart_timer_cb(lv_timer_t *t) {
   if (LV_ABS(heartBpm - heartAnimBpm) >= 3) heart_beat_restart();
 }
 
+void show_id_tag(bool fromMomo);
+
 void build_home_screen() {
   scrHome = new_screen(0x101d17);
   lv_obj_clear_flag(scrHome, LV_OBJ_FLAG_SCROLLABLE);
@@ -1073,9 +1076,100 @@ void build_home_screen() {
         if (dir != LV_DIR_LEFT && dir != LV_DIR_RIGHT) return;
         simplePressing = false;
         lv_indev_wait_release(lv_indev_active());
-        if (presentation::active()) presentation::endPeek(dir == LV_DIR_LEFT);
+        // Swipe right = the ID tag; swipe left = back to Momo (presentation).
+        if (dir == LV_DIR_RIGHT) show_id_tag(false);
+        else if (presentation::active()) presentation::endPeek(true);
       },
       LV_EVENT_GESTURE, nullptr);
+}
+
+// ID tag (like a pet's collar tag): swipe right from Momo or the main screen.
+// Name, the note (e.g. "Dementia") and family phone numbers, big and plain,
+// so a stranger who finds her can call her family. Values: SD card file
+// /wayhome/id-tag.txt (see id_tag.h). Swipe left = back; hold 3 s = SOS.
+lv_obj_t *scrIdTag = nullptr;
+bool idTagFromMomo = false;
+
+void build_id_tag_screen() {
+  const idtag::Tag &tag = idtag::get();
+  scrIdTag = new_screen(0x101d17);
+  lv_obj_set_style_pad_top(scrIdTag, 30, 0);
+  lv_obj_set_style_pad_bottom(scrIdTag, 16, 0);
+  lv_obj_set_style_pad_hor(scrIdTag, 20, 0);
+  lv_obj_set_style_pad_row(scrIdTag, 10, 0);
+  lv_obj_set_flex_flow(scrIdTag, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(scrIdTag, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                        LV_FLEX_ALIGN_CENTER);
+  lv_obj_clear_flag(scrIdTag, LV_OBJ_FLAG_SCROLLABLE);
+
+  add_label(scrIdTag, "MY NAME IS", &lv_font_montserrat_18, MUTED);
+  lv_obj_t *name = add_label(scrIdTag, tag.name, &lv_font_montserrat_40, INK);
+  lv_obj_set_width(name, 370);
+  lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
+  // A long name that wraps gets a smaller font, so 3 contacts still fit.
+  lv_obj_update_layout(name);
+  if (lv_obj_get_height(name) > 60) lv_obj_set_style_text_font(name, &lv_font_montserrat_32, 0);
+
+  if (tag.note[0]) {
+    lv_obj_t *pill = lv_obj_create(scrIdTag);
+    lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(pill, lv_color_hex(SOS_BG), 0);
+    lv_obj_set_style_border_color(pill, lv_color_hex(SOS_BORDER), 0);
+    lv_obj_set_style_border_width(pill, 2, 0);
+    lv_obj_set_style_pad_hor(pill, 26, 0);
+    lv_obj_set_style_pad_ver(pill, 8, 0);
+    lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(pill, LV_OBJ_FLAG_CLICKABLE);
+    add_label(pill, tag.note, &lv_font_montserrat_28, SOS_TEXT);
+  }
+
+  lv_obj_t *ask = add_label(scrIdTag, "If I seem lost, please call:",
+                            &lv_font_montserrat_18, SAGE_TEXT);
+  lv_obj_set_width(ask, 370);
+  lv_label_set_long_mode(ask, LV_LABEL_LONG_WRAP);
+  lv_obj_set_style_text_align(ask, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_pad_top(ask, 6, 0);
+
+  for (uint8_t i = 0; i < tag.contactCount; i++) {
+    lv_obj_t *card = lv_obj_create(scrIdTag);
+    lv_obj_set_size(card, 370, LV_SIZE_CONTENT);
+    lv_obj_set_style_radius(card, 24, 0);
+    lv_obj_set_style_bg_color(card, lv_color_hex(SURFACE), 0);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_pad_ver(card, 8, 0);
+    lv_obj_set_style_pad_hor(card, 14, 0);
+    lv_obj_set_style_pad_row(card, 2, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_CLICKABLE);
+    add_label(card, tag.contacts[i].who, &lv_font_montserrat_20, MUTED);
+    lv_obj_t *phone = add_label(card, "", &lv_font_montserrat_30, INK);
+    lv_label_set_text_fmt(phone, LV_SYMBOL_CALL "  %s", tag.contacts[i].phone);
+  }
+
+  // Hold anywhere for 3 s = SOS, like every other screen.
+  lv_obj_add_event_cb(scrIdTag, simple_hold_cb, LV_EVENT_ALL, nullptr);
+  lv_obj_add_event_cb(
+      scrIdTag,
+      [](lv_event_t *) {
+        if (lv_indev_get_gesture_dir(lv_indev_active()) != LV_DIR_LEFT) return;
+        simplePressing = false;
+        lv_indev_wait_release(lv_indev_active());
+        if (idTagFromMomo && presentation::active()) presentation::endPeek(true);
+        else lv_screen_load_anim(scrHome, LV_SCR_LOAD_ANIM_MOVE_LEFT, SLIDE_MS, 0, false);
+      },
+      LV_EVENT_GESTURE, nullptr);
+}
+
+// Slide the ID tag in from the left (a swipe right).
+void show_id_tag(bool fromMomo) {
+  if (scrIdTag == nullptr) return;
+  idTagFromMomo = fromMomo;
+  lv_screen_load_anim(scrIdTag, LV_SCR_LOAD_ANIM_MOVE_RIGHT, SLIDE_MS, 0, false);
 }
 
 // Minimal Guide Home: only the landmark photo and a big arrow that pops up
@@ -1735,6 +1829,7 @@ bool init() {
   build_zone_screens();
   build_message_screens();
   build_home_screen();
+  build_id_tag_screen();
 
   // SOS is always one hold away: every screen gets the SOS bar at the
   // bottom (home and the guide screen already have their own).
@@ -1956,6 +2051,8 @@ void slideHome(bool fromRight) {
                       fromRight ? LV_SCR_LOAD_ANIM_MOVE_LEFT : LV_SCR_LOAD_ANIM_MOVE_RIGHT,
                       SLIDE_MS, 0, false);
 }
+
+void slideIdTag() { show_id_tag(true); }
 
 void sideButton() {
   lv_obj_t *now = lv_screen_active();

@@ -18,6 +18,7 @@ there is no real GNSS (the board has none), no real calling, and no emergency di
 | Wear motion | QMI8658 accelerometer (1 g-deviation EMA, debounced) |
 | GPS progress | Simulated route steps 0–6 (no GNSS on board) |
 | SOS | 3-second hold on the red home-screen bar |
+| ID tag | Swipe right (on Momo or the main screen): name, note, family numbers from SD `/wayhome/id-tag.txt` (sample in `firmware/sd-card/`) |
 
 ## Arduino IDE setup
 

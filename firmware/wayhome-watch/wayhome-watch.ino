@@ -51,6 +51,7 @@
 #include "ble_service.h"
 #include "watch_ui.h"
 #include "watch_audio.h"
+#include "id_tag.h"
 #include "disorientation.h"
 
 WatchState watch;
@@ -335,6 +336,7 @@ void setup() {
 
   // Speaker (ES8311): set up now, while nothing else uses the I2C bus.
   audio::begin();
+  idtag::load();  // ID tag values from the SD card (mounted by audio::begin)
   haptic::begin();
 
   // First battery read so BLE reads/notifications start accurate.
