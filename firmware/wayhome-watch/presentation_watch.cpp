@@ -54,6 +54,12 @@ uint8_t shownCall=0;uint32_t callAt=0,callSecond=0xffffffffU;
 // a battery icon and the percentage.
 lv_obj_t *statusBar=nullptr,*statusDot=nullptr,*statusBattery=nullptr;
 int lastStatusLink=-1,lastStatusBattery=-2;
+// "Guide me home" said to Momo (voice_cmd.cpp): the watch walks the route on
+// its own, with the stage photos and popping arrow: 1 garden, 2 bakery,
+// 3 blue gate. Tap or side button = next; after the gate, back to Momo.
+// Any new website cue or an SOS ends it.
+uint8_t voiceRoute=0;
+uint8_t shownVisual(){return voiceRoute?voiceRoute:current.visual;}
 lv_image_dsc_t descriptor={};
 int lastVisual=-1,lastVariant=-1,lastMouth=-1,lastBlink=-1;
 // Idle breathing, like the website's Momo (5.8 s cycle): the face rises and
@@ -99,8 +105,9 @@ class Callbacks:public NimBLECharacteristicCallbacks {
  }
 };
 void sos(){
+ if(voiceRoute&&!enabled){voiceRoute=0;holdSent=true;pressing=false;watch.sosActive=true;ble::publishSos();ui::showSos();return;}
  holdSent=true;pressing=false;localSosPending=true;localSosRevision=current.revision;watch.sosActive=true;waiting=true;
- ble::publishSos();lastVisual=-1;current.visual=0;current.mouth=0;current.flags|=WORRIED|URGENT|BLOCKED;
+ ble::publishSos();voiceRoute=0;lastVisual=-1;current.visual=0;current.mouth=0;current.flags|=WORRIED|URGENT|BLOCKED;
 }
 void touch(lv_event_t *event){
  switch(lv_event_get_code(event)){
@@ -186,15 +193,16 @@ bool patch(int index){
 void draw(){
  if(!mediaReady||!pixels){status=1;return;}
  const uint8_t variant=(current.flags&WORRIED)?1:0,blink=(current.flags&BLINK)?1:0;
- const bool baseChanged=lastVisual!=current.visual || (!current.visual&&lastVariant!=variant);
- if(baseChanged){const int index=current.visual?find(3,0,current.visual):find(0,variant,0);if(index<0){status=2;return;}
-  if(current.visual){if(!load(index,pixels)){
+ const uint8_t vis=shownVisual();
+ const bool baseChanged=lastVisual!=vis || (!vis&&lastVariant!=variant);
+ if(baseChanged){const int index=vis?find(3,0,vis):find(0,variant,0);if(index<0){status=2;return;}
+  if(vis){if(!load(index,pixels)){
    const int safe=find(0,1,0);if(safe>=0&&cache[safe])memcpy(pixels,cache[safe],410U*502U*2U);
    if(!screen)build();lv_obj_invalidate(image);status=1;lastVisual=-1;return;
   }}else memcpy(pixels,cache[index],410U*502U*2U);
-  lastVisual=current.visual;lastVariant=variant;lastMouth=-1;lastBlink=-1;
+  lastVisual=vis;lastVariant=variant;lastMouth=-1;lastBlink=-1;
  }
- if(!current.visual){
+ if(!vis){
   if(lastMouth!=current.mouth){if(!patch(find(1,variant,current.mouth))){status=1;return;}lastMouth=current.mouth;}
   if(lastBlink!=blink){if(!patch(find(2,variant,blink))){status=1;return;}lastBlink=blink;}
  }
@@ -208,7 +216,13 @@ void draw(){
 void attach(NimBLEService *service){
  prepare();channel=service->createCharacteristic("5a9c1f2e-4a0a-4c31-9a48-d1b7f30e6c21",NIMBLE_PROPERTY::READ|NIMBLE_PROPERTY::WRITE|NIMBLE_PROPERTY::NOTIFY);channel->setCallbacks(new Callbacks());send(128);
 }
-bool active(){return enabled;}
+bool active(){return enabled||voiceRoute;}
+bool startVoiceRoute(){
+ if(!mediaReady||watch.sosActive||localSosPending)return false;
+ if(!enabled)lost=false;  // no website: nothing to reconnect, just walk
+ peek=false;voiceRoute=1;draw();
+ USBSerial.println("[VOICE] guide home: garden");return true;
+}
 void endPeek(bool fromRight){
  peek=false;
  if(screen)lv_screen_load_anim(screen,fromRight?LV_SCR_LOAD_ANIM_MOVE_LEFT:LV_SCR_LOAD_ANIM_MOVE_RIGHT,200,0,false);
@@ -228,7 +242,16 @@ const void *momoPicture(){
  return &face;
 }
 void disconnected(){lost=true;pressing=false;waiting=true;}
-void advanceButton(){if(!enabled||!watch.bleConnected||lost||waiting||status||current.flags&(PAUSED|BLOCKED))return;waiting=true;sequence++;send(130);}
+void advanceButton(){
+ if(voiceRoute){
+  static const char *const names[]={"","bakery","blue gate"};
+  if(++voiceRoute>3){voiceRoute=0;USBSerial.println("[VOICE] guide home: done");}
+  else USBSerial.printf("[VOICE] guide home: %s\n",names[voiceRoute-1]);
+  draw();
+  if(!voiceRoute&&!enabled)ui::showHome();
+  return;
+ }
+ if(!enabled||!watch.bleConnected||lost||waiting||status||current.flags&(PAUSED|BLOCKED))return;waiting=true;sequence++;send(130);}
 bool tick(){
  // A legacy/offline SOS must survive opting into presentation mode. Only an
  // urgent frame may take ownership; a fresh opening/reset cannot clear it.
@@ -242,7 +265,7 @@ bool tick(){
   if((newSession&&!canStart)||(!newSession&&!revisionAtLeast(f.revision,current.revision)))return enabled;
   if(localSosPending&&(!(f.flags&URGENT)||(!newSession&&!revisionAtLeast(f.revision,localSosRevision+1)))){if(enabled)send(129);return enabled;}
   if(newSession){if(current.session)retired[retiredIndex++%8]=current.session;sequence=0;waiting=false;lastVisual=-1;}
-  if(f.revision!=current.revision){waiting=false;peek=false;}
+  if(f.revision!=current.revision){waiting=false;peek=false;voiceRoute=0;}
   if(newSession||(f.flags&URGENT))peek=false;
   const bool wasEnabled=enabled&&!newSession;
   current=f;enabled=true;lost=false;lastFrameAt=millis();
@@ -259,13 +282,14 @@ bool tick(){
   }
   draw();send(129);
  }
- if(!enabled)return false;
+ if(!enabled&&!voiceRoute)return false;
+ if(voiceRoute&&(watch.sosActive||localSosPending)){voiceRoute=0;lastVisual=-1;draw();if(!enabled){ui::showSos();return false;}}
  if(watch.sosActive&&!(current.flags&URGENT)&&!localSosPending){peek=false;localSosPending=true;localSosRevision=current.revision;current.visual=0;current.flags|=WORRIED|URGENT|BLOCKED;lastVisual=-1;draw();}
  if(pressing&&!holdSent&&millis()-pressAt>=3000){sos();draw();}
- if(!watch.bleConnected||millis()-lastFrameAt>3000)lost=true;
+ if(enabled&&(!watch.bleConnected||millis()-lastFrameAt>3000))lost=true;
  tickCall();
- breathe(!peek&&!lost&&!status&&current.visual==0&&!(current.flags&URGENT));
- {const bool face=!peek&&!lost&&!status&&current.visual==0;const uint32_t now=millis();
+ breathe(!peek&&!lost&&!status&&shownVisual()==0&&!(current.flags&URGENT));
+ {const bool face=!peek&&!lost&&!status&&shownVisual()==0;const uint32_t now=millis();
   // Shake the bracelet hard: Momo sways, wobbles dizzily, then settles (3 s).
   if(motion::takeShake()&&face&&!(current.flags&URGENT)&&!localSosPending){
    shaking=true;shakeAt=now;momofx::sway(image,1900);haptic::nudge();
@@ -282,7 +306,7 @@ bool tick(){
   if(act!=shownAct){shownAct=act;lv_image_set_src(image,act<0?&descriptor:&actDesc[act]);lv_obj_invalidate(image);}
   momofx::phoneShow(fxPhone,!actsReady&&face?(current.call==CALL_RINGING?1:current.call==CALL_CONNECTED?2:0):0);
  }
- {const uint8_t v=current.visual;const bool route=!peek&&!lost&&!status&&!localSosPending&&!(current.flags&URGENT)&&current.call==CALL_NONE&&v>=1&&v<=3;
+ {const uint8_t v=shownVisual();const bool route=!peek&&!lost&&!status&&!localSosPending&&!(current.flags&URGENT)&&current.call==CALL_NONE&&v>=1&&v<=3;
   arrowpop::show(arrow,route?(v==1?arrowpop::UP:arrowpop::LEFT):arrowpop::HIDE);}
  if(peek)return false; // the everyday screens run until the next cue
  if(screen){

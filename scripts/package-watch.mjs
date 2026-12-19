@@ -21,9 +21,9 @@ if (!binary)
     "Usage: npm run watch:package -- /path/to/wayhome-watch.ino.bin",
   );
 const bytes = readFileSync(binary);
-if (bytes[0] !== 0xe9 || bytes.length > 3145728)
+if (bytes[0] !== 0xe9 || bytes.length > 6291456)
   throw new Error(
-    "Expected an ESP32 application image within the 3 MB app partition.",
+    "Expected an ESP32 application image within the 6 MB app partition (firmware/wayhome-watch/partitions.csv).",
   );
 if (
   /[\\/]Users[\\/]/i.test(bytes.toString("latin1")) ||
@@ -87,7 +87,7 @@ try {
     packId: pack.packId,
     board: "Waveshare ESP32-S3-Touch-AMOLED-2.06",
     settings:
-      "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,CDCOnBoot=cdc",
+      "esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=custom,PSRAM=opi,CDCOnBoot=cdc",
     esp32Core: "3.3.11",
     nimble: "2.5.2",
     flashAddress: "0x10000",

@@ -52,6 +52,7 @@
 #include "watch_ui.h"
 #include "watch_audio.h"
 #include "id_tag.h"
+#include "voice_cmd.h"
 #include "disorientation.h"
 
 WatchState watch;
@@ -371,6 +372,7 @@ void setup() {
   // Speaker (ES8311): set up now, while nothing else uses the I2C bus.
   audio::begin();
   idtag::load();  // ID tag values from the SD card (mounted by audio::begin)
+  voice::begin();  // BOOT + "Guide me home" (microphones share the speaker I2S)
   haptic::begin();
 
   // First battery read so BLE reads/notifications start accurate.
@@ -452,6 +454,7 @@ void loop() {
     power.clearIrqStatus();
   }
   disorient::tick();  // same thread as LVGL, so it may call ui::
+  voice::tick();     // BOOT button + spoken commands
 
 #ifdef DIRECT_RENDER_MODE
   // Send only the rows that changed, and only when something changed.

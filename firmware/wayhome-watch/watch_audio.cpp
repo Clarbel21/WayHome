@@ -16,6 +16,10 @@ namespace {
 
 constexpr uint8_t ES8311_ADDR = 0x18;
 constexpr int PIN_MCLK = 16, PIN_BCLK = 41, PIN_WS = 45, PIN_DOUT = 40;
+// Microphones: ES7210 ADC (I2C 0x40) sends MIC1/MIC2 on the same I2S clocks.
+constexpr int PIN_DIN = 42;
+constexpr uint8_t ES7210_ADDR = 0x40;
+bool micReady = false;
 constexpr int PIN_PA = 46;
 // Micro-SD slot (SPI mode): own SPI bus so it never touches the display.
 constexpr int PIN_SD_SCK = 2, PIN_SD_MISO = 3, PIN_SD_MOSI = 1, PIN_SD_CS = 17;
@@ -69,6 +73,55 @@ bool codecInit() {
   };
   for (auto &r : seq)
     if (!codecWrite(r[0], r[1])) return false;
+  return true;
+}
+
+bool micWrite(uint8_t reg, uint8_t val) {
+  Wire.beginTransmission(ES7210_ADDR);
+  Wire.write(reg);
+  Wire.write(val);
+  return Wire.endTransmission() == 0;
+}
+uint8_t micRead(uint8_t reg) {
+  Wire.beginTransmission(ES7210_ADDR);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return 0;
+  if (Wire.requestFrom((int)ES7210_ADDR, 1) != 1) return 0;
+  return Wire.read();
+}
+
+// ES7210 for MIC1 + MIC2 as plain 16-bit stereo I2S, slave, MCLK 4.096 MHz
+// (256 x 16 kHz) from the ESP32. Same steps as Espressif's esp_codec_dev
+// es7210 driver (open -> set_fs -> enable), 30 dB mic gain.
+bool micInit() {
+  const uint8_t open[][2] = {
+      {0x00, 0xFF}, {0x00, 0x41},               // reset
+      {0x01, 0x3F},                             // clocks off while setting up
+      {0x09, 0x30}, {0x0A, 0x30},               // state / power-on cycles
+      {0x23, 0x2A}, {0x22, 0x0A}, {0x20, 0x0A}, {0x21, 0x2A},  // high-pass filters
+      {0x08, 0x00},                             // slave mode
+      {0x40, 0x43},                             // analog power, VMID
+      {0x41, 0x70}, {0x42, 0x70},               // mic bias 2.87 V
+      {0x07, 0x20},                             // OSR
+      {0x02, 0xC1},                             // clock divider for 256 fs
+      {0x43, 0x1A}, {0x44, 0x1A},               // MIC1/2 on, 30 dB
+      {0x45, 0x00}, {0x46, 0x00},               // MIC3/4 off
+      {0x4C, 0xFF},                             // MIC3/4 power down
+      {0x12, 0x00},                             // plain I2S, no TDM
+      {0x11, 0x60},                             // 16-bit, I2S format
+  };
+  for (auto &r : open)
+    if (!micWrite(r[0], r[1])) return false;
+  // Enable: MIC1/2 clocks on, power up, then start.
+  const uint8_t clockOff = micRead(0x01) & ~0x0B;
+  const uint8_t start[][2] = {
+      {0x01, clockOff}, {0x06, 0x00}, {0x40, 0x43},
+      {0x47, 0x08}, {0x48, 0x08}, {0x49, 0x08}, {0x4A, 0x08},
+      {0x4B, 0x00},                             // MIC1/2 bias, ADC, PGA on
+      {0x40, 0x43}, {0x00, 0x71}, {0x00, 0x41},
+  };
+  for (auto &r : start)
+    if (!micWrite(r[0], r[1])) return false;
   return true;
 }
 
@@ -197,12 +250,15 @@ void begin() {
     USBSerial.println("[AUDIO] ES8311 did not answer - no sound");
     return;
   }
-  i2s.setPins(PIN_BCLK, PIN_WS, PIN_DOUT, -1, PIN_MCLK);
+  i2s.setPins(PIN_BCLK, PIN_WS, PIN_DOUT, PIN_DIN, PIN_MCLK);
   if (!i2s.begin(I2S_MODE_STD, RATE, I2S_DATA_BIT_WIDTH_16BIT,
                  I2S_SLOT_MODE_STEREO)) {
     USBSerial.println("[AUDIO] I2S start failed - no sound");
     return;
   }
+  // The clocks run now, so the microphone chip can start.
+  micReady = micInit();
+  USBSerial.printf("[AUDIO] microphones %s\n", micReady ? "ready" : "not answering (ES7210)");
   fsReady = FFat.begin(false);
   sdSpi.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS);
   sdReady = SD.begin(PIN_SD_CS, sdSpi, 20000000);
@@ -223,6 +279,8 @@ void ringStart() {
   USBSerial.println("[AUDIO] ring");
   job = Job::Ring;
 }
+
+I2SClass *micPort() { return ready && micReady ? &i2s : nullptr; }
 
 void stopAll() { haptic::ring(false); ringAfterSay=false; sayToken++; job=Job::Idle; }
 

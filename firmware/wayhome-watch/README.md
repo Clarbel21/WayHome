@@ -32,7 +32,11 @@ there is no real GNSS (the board has none), no real calling, and no emergency di
    pool) runs out with the WayHome screens and LVGL then freezes the watch (no touch).
    The sketch refuses to compile with the old setting.
 3. Board settings: **ESP32S3 Dev Module**, Flash Size **16MB**, Partition Scheme
-   **16M Flash (3MB APP/9.9MB FATFS)**, PSRAM **OPI PSRAM**, USB CDC On Boot **Enabled**.
+   **Custom** (the sketch's `partitions.csv`: 6 MB app + speech "model" partition),
+   PSRAM **OPI PSRAM**, USB CDC On Boot **Enabled**.
+   First install on a watch: also flash the speech model `srmodels.bin` (from the esp32
+   core's `tools/esp32s3-libs/<ver>/esp_sr/`) at **0xC00000**, plus bootloader/partitions.
+   Voice: press BOOT, say "Guide me home" (voice_cmd.cpp, offline ESP-SR).
 4. Open `wayhome-watch.ino`, upload, open the serial monitor (USB CDC, 115200).
 
 ## BLE protocol
