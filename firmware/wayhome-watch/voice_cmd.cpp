@@ -10,6 +10,9 @@
 #include <lvgl.h>
 #include <Preferences.h>
 #include <esp_heap_caps.h>
+#include <esp_system.h>
+#include <esp_core_dump.h>
+#include <SD.h>
 
 extern HWCDC USBSerial;
 
@@ -33,6 +36,66 @@ uint32_t bootChangedAt = 0, listenAt = 0, hintUntil = 0;
 // Set by the speech task, read in tick() (LVGL is not thread-safe).
 volatile int heard = -1;  // command id, or -2 = nothing understood
 lv_obj_t *pill = nullptr, *pillText = nullptr;
+char crashReport[360] = "";  // what the last crash left behind (shown on BOOT)
+lv_obj_t *reportBox = nullptr;
+
+const char *resetName(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_PANIC: return "crash (panic)";
+    case ESP_RST_INT_WDT: return "interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "task watchdog";
+    case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout (power dip)";
+    case ESP_RST_SW: return "software restart";
+    case ESP_RST_POWERON: return "power on";
+    default: return "other";
+  }
+}
+
+// Read the crash summary the chip saved in the coredump partition, add the
+// memory numbers noted before the start, keep it for the screen and the SD
+// card (/wayhome/voice-crash.txt), then erase the dump.
+void buildCrashReport(uint32_t ramKb, uint32_t psramKb) {
+  int n = snprintf(crashReport, sizeof(crashReport),
+                   "Voice crashed last time\nReset: %s\nBefore start: RAM %luK PSRAM %luK\n",
+                   resetName(esp_reset_reason()), (unsigned long)ramKb, (unsigned long)psramKb);
+  esp_core_dump_summary_t *sum = (esp_core_dump_summary_t *)malloc(sizeof(esp_core_dump_summary_t));
+  if (sum && esp_core_dump_get_summary(sum) == ESP_OK) {
+    n += snprintf(crashReport + n, sizeof(crashReport) - n,
+                  "Task: %s\nPC 0x%08lx cause %lu addr 0x%08lx\nBT:",
+                  sum->exc_task, (unsigned long)sum->exc_pc,
+                  (unsigned long)sum->ex_info.exc_cause, (unsigned long)sum->ex_info.exc_vaddr);
+    for (uint32_t i = 0; i < sum->exc_bt_info.depth && i < 8 && n < (int)sizeof(crashReport) - 12; i++)
+      n += snprintf(crashReport + n, sizeof(crashReport) - n, " %08lx", (unsigned long)sum->exc_bt_info.bt[i]);
+    esp_core_dump_image_erase();
+  } else {
+    snprintf(crashReport + n, sizeof(crashReport) - n, "(no crash details saved)");
+  }
+  free(sum);
+  USBSerial.println(crashReport);
+  File f = SD.open("/wayhome/voice-crash.txt", FILE_WRITE);
+  if (f) {
+    f.println(crashReport);
+    f.close();
+  }
+}
+
+void showReport() {
+  if (!reportBox) {
+    reportBox = lv_label_create(lv_layer_top());
+    lv_obj_set_width(reportBox, 370);
+    lv_obj_align(reportBox, LV_ALIGN_CENTER, 0, 0);
+    lv_label_set_long_mode(reportBox, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(reportBox, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_color(reportBox, lv_color_hex(0x0f231b), 0);
+    lv_obj_set_style_bg_color(reportBox, lv_color_hex(0xf2e5d3), 0);
+    lv_obj_set_style_bg_opa(reportBox, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(reportBox, 20, 0);
+    lv_obj_set_style_pad_all(reportBox, 16, 0);
+  }
+  lv_label_set_text(reportBox, crashReport);
+  lv_obj_remove_flag(reportBox, LV_OBJ_FLAG_HIDDEN);
+}
 
 void onEvent(sr_event_t event, int command_id, int phrase_id) {
   if (event == SR_EVENT_COMMAND) heard = command_id;
@@ -83,7 +146,10 @@ void startEngine() {
   Preferences prefs;
   prefs.begin("voice", false);
   prefs.putBool("starting", true);
+  prefs.putUInt("ram", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024);
+  prefs.putUInt("psram", heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
   prefs.end();
+  USBSerial.flush();
   USBSerial.printf("[VOICE] starting speech engine (free RAM %u KB, PSRAM %u KB)\n",
                    (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
                    (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
@@ -106,8 +172,14 @@ void listen() {
     lv_refr_now(nullptr);
     startEngine();
   }
+  if (!ready && crashedBefore) {
+    // Photo of this box = what I need to fix it (also on the SD card).
+    showReport();
+    hintUntil = millis() + 30000;
+    return;
+  }
   if (!ready) {
-    showPill(crashedBefore ? "Voice crashed - send log" : "Voice not ready", 0xe8c37a);
+    showPill("Voice not ready", 0xe8c37a);
     hintUntil = millis() + 2500;
     return;
   }
@@ -132,7 +204,9 @@ void begin() {
   crashedBefore = prefs.getBool("starting", false);
   // Try again after one safe boot: clear the note, keep voice off this time.
   if (crashedBefore) prefs.putBool("starting", false);
+  const uint32_t ramKb = prefs.getUInt("ram", 0), psramKb = prefs.getUInt("psram", 0);
   prefs.end();
+  if (crashedBefore) buildCrashReport(ramKb, psramKb);
   USBSerial.println(crashedBefore
                         ? "[VOICE] the watch restarted while starting voice last time - voice off this boot"
                         : "[VOICE] press BOOT and say \"Guide me home\"");
@@ -150,6 +224,7 @@ void tick() {
   if (hintUntil && (int32_t)(now - hintUntil) >= 0) {
     hintUntil = 0;
     hidePill();
+    if (reportBox) lv_obj_add_flag(reportBox, LV_OBJ_FLAG_HIDDEN);
   }
   if (!listening) return;
   const int got = heard;

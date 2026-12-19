@@ -322,10 +322,10 @@ void rounder_event_cb(lv_event_t *e) {
 
 void setup() {
   USBSerial.begin(115200);
-  // Never wait for the laptop to read the log: with the cable plugged in
-  // but no serial monitor open, each print could stall the watch 100 ms
-  // (missed swipes, jerky animation).
-  USBSerial.setTxTimeoutMs(0);
+  // Wait at most 5 ms for the laptop to read the log (default 100 ms): with
+  // the cable in but no serial monitor open, each print stalled the watch.
+  // (0 ms dropped most log lines even with the monitor open.)
+  USBSerial.setTxTimeoutMs(5);
   USBSerial.println("WayHome Sprout watch");
 
   // Display
