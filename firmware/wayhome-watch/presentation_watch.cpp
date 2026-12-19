@@ -50,6 +50,10 @@ void loadActs(){
 // Staged call card at the top of the screen; Momo (or the location photo) stays visible below.
 lv_obj_t *callCard=nullptr,*callIcon=nullptr,*callIconLabel=nullptr,*callName=nullptr,*callStatus=nullptr;
 uint8_t shownCall=0;uint32_t callAt=0,callSecond=0xffffffffU;
+// Status at the top of Momo: a dot (green = website connected, grey = not)
+// and the battery percentage.
+lv_obj_t *statusBar=nullptr,*statusDot=nullptr,*statusBattery=nullptr;
+int lastStatusLink=-1,lastStatusBattery=-2;
 lv_image_dsc_t descriptor={};
 int lastVisual=-1,lastVariant=-1,lastMouth=-1,lastBlink=-1;
 // Idle breathing, like the website's Momo (5.8 s cycle): the face rises and
@@ -127,7 +131,15 @@ void build(){
  // Momo's little acts: a phone at her cheek on calls, dizzy after a shake.
  fxPhone=momofx::phoneCreate(image);fxDizzy=momofx::dizzyCreate(image);
  edge=lv_obj_create(screen);lv_obj_set_size(edge,410,502);lv_obj_set_style_bg_opa(edge,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(edge,2,0);lv_obj_set_style_border_color(edge,lv_color_hex(0xe68170),0);lv_obj_remove_flag(edge,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);
- callCard=lv_obj_create(screen);lv_obj_set_size(callCard,370,LV_SIZE_CONTENT);lv_obj_align(callCard,LV_ALIGN_TOP_MID,0,22);
+ statusBar=lv_obj_create(screen);lv_obj_set_size(statusBar,LV_SIZE_CONTENT,LV_SIZE_CONTENT);lv_obj_align(statusBar,LV_ALIGN_TOP_MID,0,10);
+ lv_obj_set_style_radius(statusBar,LV_RADIUS_CIRCLE,0);lv_obj_set_style_bg_color(statusBar,lv_color_hex(0x0f231b),0);lv_obj_set_style_bg_opa(statusBar,LV_OPA_60,0);lv_obj_set_style_border_width(statusBar,0,0);
+ lv_obj_set_style_pad_hor(statusBar,14,0);lv_obj_set_style_pad_ver(statusBar,6,0);lv_obj_set_style_pad_column(statusBar,10,0);
+ lv_obj_set_flex_flow(statusBar,LV_FLEX_FLOW_ROW);lv_obj_set_flex_align(statusBar,LV_FLEX_ALIGN_CENTER,LV_FLEX_ALIGN_CENTER,LV_FLEX_ALIGN_CENTER);
+ lv_obj_remove_flag(statusBar,LV_OBJ_FLAG_SCROLLABLE);lv_obj_remove_flag(statusBar,LV_OBJ_FLAG_CLICKABLE);
+ statusDot=lv_obj_create(statusBar);lv_obj_set_size(statusDot,14,14);lv_obj_set_style_radius(statusDot,LV_RADIUS_CIRCLE,0);lv_obj_set_style_border_width(statusDot,0,0);lv_obj_set_style_bg_color(statusDot,lv_color_hex(0x9aa89b),0);
+ lv_obj_remove_flag(statusDot,LV_OBJ_FLAG_SCROLLABLE);lv_obj_remove_flag(statusDot,LV_OBJ_FLAG_CLICKABLE);
+ statusBattery=lv_label_create(statusBar);lv_obj_set_style_text_font(statusBattery,&lv_font_montserrat_20,0);lv_obj_set_style_text_color(statusBattery,lv_color_hex(0xeef2e2),0);lv_label_set_text(statusBattery,"--");
+ callCard=lv_obj_create(screen);lv_obj_set_size(callCard,370,LV_SIZE_CONTENT);lv_obj_align(callCard,LV_ALIGN_TOP_MID,0,54);
  lv_obj_set_style_radius(callCard,30,0);lv_obj_set_style_bg_color(callCard,lv_color_hex(0x0f231b),0);lv_obj_set_style_bg_opa(callCard,LV_OPA_80,0);lv_obj_set_style_border_width(callCard,0,0);lv_obj_set_style_pad_all(callCard,16,0);
  lv_obj_remove_flag(callCard,LV_OBJ_FLAG_SCROLLABLE);lv_obj_remove_flag(callCard,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_flag(callCard,LV_OBJ_FLAG_HIDDEN);
  callIcon=lv_obj_create(callCard);lv_obj_set_size(callIcon,60,60);lv_obj_align(callIcon,LV_ALIGN_LEFT_MID,0,0);lv_obj_set_style_radius(callIcon,LV_RADIUS_CIRCLE,0);lv_obj_set_style_border_width(callIcon,0,0);lv_obj_remove_flag(callIcon,LV_OBJ_FLAG_SCROLLABLE);lv_obj_remove_flag(callIcon,LV_OBJ_FLAG_CLICKABLE);
@@ -277,6 +289,12 @@ bool tick(){
   if(lv_screen_active()!=screen)lv_screen_load(screen);
   const char *message=lost?"Reconnect the website":status?"Check the watch SD card":"";
   if(strcmp(lv_label_get_text(notice),message)!=0)lv_label_set_text_static(notice,message);
+  {const int link=watch.bleConnected&&!lost?1:0;
+   const int pct=watch.batteryValid?int(watch.batteryPercent)+(watch.charging?1000:0):-1;
+   if(link!=lastStatusLink){lastStatusLink=link;lv_obj_set_style_bg_color(statusDot,lv_color_hex(link?0x5fd08f:0x9aa89b),0);}
+   if(pct!=lastStatusBattery){lastStatusBattery=pct;
+    if(pct<0)lv_label_set_text(statusBattery,"--");
+    else lv_label_set_text_fmt(statusBattery,"%s%d%%",watch.charging?LV_SYMBOL_CHARGE " ":"",pct%1000);}}
   const bool showEdge=lost||localSosPending;
   if(showEdge&&lv_obj_has_flag(edge,LV_OBJ_FLAG_HIDDEN))lv_obj_remove_flag(edge,LV_OBJ_FLAG_HIDDEN);
   if(!showEdge&&!lv_obj_has_flag(edge,LV_OBJ_FLAG_HIDDEN))lv_obj_add_flag(edge,LV_OBJ_FLAG_HIDDEN);
