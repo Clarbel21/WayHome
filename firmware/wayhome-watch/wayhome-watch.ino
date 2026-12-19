@@ -372,7 +372,6 @@ void setup() {
   // Speaker (ES8311): set up now, while nothing else uses the I2C bus.
   audio::begin();
   idtag::load();  // ID tag values from the SD card (mounted by audio::begin)
-  voice::begin();  // BOOT + "Guide me home" (microphones share the speaker I2S)
   haptic::begin();
 
   // First battery read so BLE reads/notifications start accurate.
@@ -420,6 +419,7 @@ void setup() {
 
   // WayHome UI
   ui::init();
+  voice::begin();  // BOOT + "Guide me home"; speech engine starts on the first press
 
   bootMs = millis();
   lastActiveMs = millis();

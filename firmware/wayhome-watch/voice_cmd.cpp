@@ -8,6 +8,8 @@
 #include <ESP_SR.h>
 #include <HWCDC.h>
 #include <lvgl.h>
+#include <Preferences.h>
+#include <esp_heap_caps.h>
 
 extern HWCDC USBSerial;
 
@@ -26,7 +28,7 @@ const sr_cmd_t commands[] = {
     {CMD_GUIDE_HOME, "go home"},
 };
 
-bool ready = false, listening = false, lastBoot = true;
+bool ready = false, started = false, crashedBefore = false, listening = false, lastBoot = true;
 uint32_t bootChangedAt = 0, listenAt = 0, hintUntil = 0;
 // Set by the speech task, read in tick() (LVGL is not thread-safe).
 volatile int heard = -1;  // command id, or -2 = nothing understood
@@ -68,9 +70,44 @@ void stopListening() {
   ESP_SR.pause();
 }
 
+// Start the speech engine on the first BOOT press, not at power-on, so the
+// watch always starts normally. A flag in flash notes "starting"; if the
+// watch restarts during the start, the next boot knows and says so instead.
+void startEngine() {
+  started = true;
+  I2SClass *port = audio::micPort();
+  if (!port) {
+    USBSerial.println("[VOICE] no microphones - voice commands off");
+    return;
+  }
+  Preferences prefs;
+  prefs.begin("voice", false);
+  prefs.putBool("starting", true);
+  prefs.end();
+  USBSerial.printf("[VOICE] starting speech engine (free RAM %u KB, PSRAM %u KB)\n",
+                   (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                   (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+  port->setTimeout(1000);
+  ESP_SR.onEvent(onEvent);
+  ready = ESP_SR.begin(*port, commands, sizeof(commands) / sizeof(commands[0]),
+                       SR_CHANNELS_STEREO, SR_MODE_OFF, "MN");
+  prefs.begin("voice", false);
+  prefs.putBool("starting", false);
+  prefs.end();
+  USBSerial.printf("[VOICE] speech recognition %s (free RAM %u KB, PSRAM %u KB)\n",
+                   ready ? "ready" : "failed (is the speech model flashed?)",
+                   (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                   (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+}
+
 void listen() {
+  if (!started && !crashedBefore) {
+    showPill("Waking up Momo's ears...", 0xbfd8aa);
+    lv_refr_now(nullptr);
+    startEngine();
+  }
   if (!ready) {
-    showPill("Voice not ready", 0xe8c37a);
+    showPill(crashedBefore ? "Voice crashed - send log" : "Voice not ready", 0xe8c37a);
     hintUntil = millis() + 2500;
     return;
   }
@@ -89,19 +126,16 @@ void listen() {
 
 void begin() {
   pinMode(PIN_BOOT, INPUT_PULLUP);
-  I2SClass *port = audio::micPort();
-  if (!port) {
-    USBSerial.println("[VOICE] no microphones - voice commands off");
-    return;
-  }
-  port->setTimeout(1000);
-  ESP_SR.onEvent(onEvent);
-  ready = ESP_SR.begin(*port, commands, sizeof(commands) / sizeof(commands[0]),
-                       SR_CHANNELS_STEREO, SR_MODE_OFF, "MN");
-  if (ready) ESP_SR.pause();
-  USBSerial.printf("[VOICE] speech recognition %s\n",
-                   ready ? "ready - press BOOT and say \"Guide me home\""
-                         : "failed (is the speech model flashed?)");
+  lastBoot = digitalRead(PIN_BOOT);
+  Preferences prefs;
+  prefs.begin("voice", false);
+  crashedBefore = prefs.getBool("starting", false);
+  // Try again after one safe boot: clear the note, keep voice off this time.
+  if (crashedBefore) prefs.putBool("starting", false);
+  prefs.end();
+  USBSerial.println(crashedBefore
+                        ? "[VOICE] the watch restarted while starting voice last time - voice off this boot"
+                        : "[VOICE] press BOOT and say \"Guide me home\"");
 }
 
 void tick() {
